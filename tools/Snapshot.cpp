@@ -1,0 +1,34 @@
+// Käyttöliittymän kuvakaappaukset (kehitysapu): ./Snapshot <hakemisto>
+#include <juce_gui_basics/juce_gui_basics.h>
+#include "../Source/Common/FxProcessor.h"
+#include "../Source/Kaiku/KaikuAlgos.h"
+#include "../Source/Viive/ViiveAlgos.h"
+
+static void shoot (fxp::PluginInfo info, std::vector<int> algos, const juce::File& dir)
+{
+    const auto name = info.name;
+    fxp::FxProcessor p (std::move (info));
+    for (int a : algos)
+    {
+        if (auto* prm = p.apvts.getParameter ("algo")) prm->setValueNotifyingHost (prm->convertTo0to1 ((float) a));
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+        auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+        auto f = dir.getChildFile (name + "_" + juce::String (a) + ".png");
+        f.deleteFile();
+        juce::FileOutputStream os (f);
+        juce::PNGImageFormat().writeImageToStream (img, os);
+        std::printf ("%s %dx%d\n", f.getFullPathName().toRawUTF8(), img.getWidth(), img.getHeight());
+    }
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    juce::File dir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
+    dir.createDirectory();
+    fxp::PluginInfo k; k.name = "Kaiku"; k.defs = fxp::kaikuAlgos(); k.predelay = true; k.accent = 0xff4fa3d9;
+    shoot (std::move (k), { 0, 5, 7, 10 }, dir);
+    fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.accent = 0xffe8893a;
+    shoot (std::move (v), { 0, 2, 4, 10 }, dir);
+    return 0;
+}

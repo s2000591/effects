@@ -1,0 +1,122 @@
+# Effects
+
+Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.com/s2000591/kirjasto) (`lib/kirjasto`, git-submoduli).
+
+| Plugin | Mitä |
+|---|---|
+| **Kaiku** | 13 vaihdettavaa kaikualgoritmia |
+| **Viive** | 12 vaihdettavaa delay-algoritmia |
+
+Molemmissa on sama runko:
+
+- **Algoritmi**: valitsin ja ◀ ▶ -napit. Vaihto häivyttää vanhan ulos ja uuden sisään (~40 ms). Jokainen algoritmi muistaa omat säätönsä, ja **Oletukset** palauttaa nykyisen algoritmin säätimet.
+- **Yleiset**:
+  - **Mix**: keskellä sekä kuiva että märkä soivat täysillä, oikealla soi pelkkä märkä.
+  - **Esiviive** (vain Kaiussa): 0–250 ms.
+  - **Matala leikkaus** ja **Korkea leikkaus**: suotimet märälle.
+  - **Leveys**: märän stereoleveys, 0–200 %.
+  - **Duckaus**: märkä painuu, kun kuiva soi.
+  - **Ulos**: ulostulotaso.
+- **Jäädytys**: häntä jää soimaan. Toimii algoritmeissa, jotka tukevat sitä; muissa nappi on himmeä.
+- **Tahdistus + Jako**: aika tulee isännän tempoista (1/64 … 2/1, trioli ja pisteellinen). Algoritmin oma Aika-nuppi ei silloin vaikuta.
+- **MIDI-sisääntulo**: Viritetty ja Sointuviive lisäävät soitetut sävelet valittujen sävelten päälle.
+- **Turvaketju** (`kh::SafetyChain`) on aina viimeisenä: NaN-vahti, DC-esto ja limitteri −1 dBFS:ssä.
+- Tulo voi olla mono tai stereo, ja ulos tulee aina stereo.
+
+## Kaiku
+
+| Algoritmi | Esikuva / idea | Mitä tekee | Jäädytys |
+|---|---|---|---|
+| Sali | FDN-halli | Siisti halli: varhaiset heijastukset ja bassolle oma decay | ✓ |
+| Levy | Dattorro | Klassinen levykaiku: tiheä, kirkas ja leveä | ✓ |
+| Huone | kuvalähdemalli | Laatikkohuoneen heijastukset (korvat erillään) ja lyhyt häntä. Säätimet: etäisyys ja absorptio | |
+| Jousi | jousikaiku | 1–3 jousta: chirp ("piu"), drip ja heilunta | |
+| Musta aukko | Eventide Blackhole -henkinen | Valtava moduloitu tila: painovoima aina äärettömään asti, turpoaminen ja takaisinkytkentä | ✓ |
+| Ilmakehä | NE **Electus Versio** | Ei aivan kaiku, ei aivan delay (ks. alla) | ✓ |
+| Toisaalla | Artists in DSP MYON | Rekursiivinen kaiku: puhtaasta huoneesta harmonisiin drooneihin | |
+| Luola | AberrantDSP Lair | Viisi kaikulaitetta, joista kaksi soi rinnakkain | |
+| Spektrikaiku | ADPTR Utopia / BLEASS | STFT-kaiku: shimmer, sumennus, portti ja resonanssi. Märkä tulee ~32 ms myöhässä | ✓ |
+| Meri | Arturia REV Ocean | Hall ja makrot Syvyys, Vaahto ja Vuorovesi | |
+| Viritetty | Eventide Temperance | Kaiun sävy tulee valituista sävelistä (näppäimet ja MIDI) | |
+| Valo | Lese Hikari | 90-luvun levykaiku ja satunnaisuuden kartta, jossa on anomalioita | |
+| Parvikaiku | Soundtoys SpaceBlender | Tekstuuri muotoilee kaiun. Portti = portitettu 80-luvun rumpukaiku | |
+
+## Viive
+
+| Algoritmi | Esikuva / idea | Mitä tekee | Jäädytys |
+|---|---|---|---|
+| Perusviive | perusdelay | Stereo, ping-pong tai ristiin. Feedbackissa HP/LP ja lämpö. Modulaatio ja aikaliuku | ✓ |
+| Diffuusioviive | diffuusiodelay | Toistot sumenevat joka kierroksella, kunnes delaysta tulee kaiku | ✓ |
+| Aikakone | **Tap-O-Matic** / OAM Time Machine | 8 hanaa (ks. alla) | ✓ |
+| Ilmakehä | NE **Electus Versio** | Sama kuin Kaiussa | ✓ |
+| Luotain | Qu-Bit Nautilus | Viiveverkko: Sensors, Dispersal, Reversal, Chroma ja beat repeat | ✓ |
+| Spektriviive | spektrinen delay | Jokaisella taajuuskaistalla oma viive, sävelsiirto ja jäädytys | ✓ |
+| Rakeviive | granulaarinen | Grainit viiveestä: sävel, hajonta, spray ja takaperin | ✓ |
+| Kasetti | nauhakaiku | Wow, flutter, kuluminen, kohina, katkot ja kolme lukupäätä | |
+| BBD | bucket brigade | Oikeasti kellotettu: laskostuu ilman anti-aliasia | |
+| Digiviive | varhainen digitaalinen | Näytetaajuus, bitit, aliasointi, μ-law ja glitch | |
+| Sointuviive | sointuun kiteytyvä | Toistot kiteytyvät valittuihin säveliin (näppäimet ja MIDI) | ✓ |
+| Parviviive | monihana | 2–32 iskua: tekstuuri, kaari (pomppiva pallo) ja parvi | |
+
+### Aikakone (Tap-O-Matic / Time Machine -henkinen)
+
+- **Faderit**: kuiva "hana 0" ja hanat 1–8. Jokaisen alla on **balanssi**, joka vaimentaa vastakkaista kanavaa (mono-tulolla se toimii panorointina).
+- **Aika** = pisimmän hanan (8) aika, enintään 8 s. **Spread**: keskellä hanat ovat tasavälein, vasemmalla ne kasautuvat nykyhetkeen ja oikealla pisimmän ajan päähän.
+- **Feedback**: noin 90–100 % on *sound on sound* (ääni ei häviä eikä kasva). Sen yli tulee vahvistinmainen kaaos ja **blur** (hanojen siirtymät satunnaistuvat). **FB-lähde**: kaikki hanat (tasoineen) tai vain hana 8.
+- **HP/LP + Reso**, **Suodin**-paikka:
+  - **Feedback**: ensimmäinen kierros soi suodattamattomana ja myöhemmät suodattuvat.
+  - **Tulo**: kaikki suodattuu.
+- **Ajan muutos** ei taivuta säveltä. Hanat siirtyvät uuteen kohtaan ristiinhäivyttäen (~200 ms), kuten esikuvassa.
+
+### Ilmakehä (Electus Versio -henkinen)
+
+- **Koko**: vasemmalla kampamaiset purskeet (4 ms), oikealla pitkät kaiut (2 s). **Tahdistettuna** Koko on kellon kerroin (2/1, 7/4, 3/2, 5/4, 1/1, 7/8, 3/4, 5/8, 1/2), ja kello = Jako.
+- **Dense**: 0 = selkeät kaiut, 1 = kaiut sumenevat kaiuksi.
+- **Regen**:
+  - puoliväliin asti kesyt hännät
+  - puolivälin yli 100 % (ikuinen, kehittyvä)
+  - yli 3/4 uusi tulo **duckaa** hännän.
+- **Sävy**: DJ-suodin silmukassa (vasemmalle alipäästö, oikealle ylipäästö).
+- **Nopeus** ja **Index**: LFO linjoihin. Index vasemmalle = satunnainen, oikealle = sini.
+- **Tila**:
+  - **LIM**: puhdas, rajoitin pitää hännän kurissa
+  - **DST**: leikkuri säröttää ja kasvattaa
+  - **SHM**: oktaavi ylös takaisin silmukkaan.
+- **Rakenne**:
+  - **L**: rinnakkaiset kammat (kaiut)
+  - **C**: kaikki linjat sekoittuvat (kaikumainen)
+  - **R**: ketju kanavalta toiselle.
+  - L/C/R-asentojen tarkkaa toimintaa ei ole julkisesti kuvattu, joten tämä on oma tulkinta.
+
+Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emulaatioita tai koodikopioita.
+
+## Asennus
+
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat `Kaiku.vst3` ja `Viive.vst3`). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+
+## Rakentaminen
+
+```sh
+git clone --recursive https://github.com/s2000591/effects
+cmake -B build && cmake --build build --config Release
+```
+
+Algoritmikerroksen testi (ei JUCEa: jokainen algoritmi oletuksilla ja satunnaisilla parametreilla, vaihto kesken soiton, suoritinkuorma):
+
+```sh
+g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./algo_test
+```
+
+Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2 %, Huone 3 %, Parvikaiku 8,5 %.
+
+## Uuden algoritmin lisääminen
+
+1. Tee luokka kirjastoon (`Reverbs.h` tai `Delays.h`).
+2. Lisää `AlgoDef` listan **loppuun** tiedostossa `Source/Kaiku/KaikuAlgos.h` tai `Source/Viive/ViiveAlgos.h`. Kuvaa parametrit `PSpec`-listana, ja kirjoita kaksi lambdaa: `prepare` ja `apply`.
+3. Käyttöliittymä ja parametrit syntyvät listasta automaattisesti. Parametrien id:t (`<algoritmi>_<parametri>`) ovat pysyviä, joten vanhat projektit aukeavat ennallaan.
+
+## Muutokset
+
+### 0.1.0 (1.12.2026)
+
+- Ensimmäinen versio: Kaiku (13 algoritmia) ja Viive (12 algoritmia). Uudet algoritmit tähän versioon: Sali, Levy, Huone, Jousi, Musta aukko, Perusviive, Diffuusioviive, Aikakone ja Ilmakehä.

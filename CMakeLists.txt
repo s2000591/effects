@@ -1,0 +1,71 @@
+cmake_minimum_required(VERSION 3.22)
+project(Effects VERSION 0.1.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Staattinen MSVC-ajonaikainen kirjasto: Visual C++ -uudelleenjakelua ei tarvita
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+option(FX_BUILD_TESTS "Build algorithm test (no JUCE)" OFF)
+
+include(FetchContent)
+FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG 8.0.17-security
+    GIT_SHALLOW TRUE)
+FetchContent_MakeAvailable(JUCE)
+
+# yhteinen kirjasto (git submodule)
+set(KIRJASTO ${CMAKE_CURRENT_SOURCE_DIR}/lib/kirjasto/include)
+if(NOT EXISTS ${KIRJASTO}/Delays.h)
+    message(FATAL_ERROR "Kirjasto puuttuu: aja  git submodule update --init")
+endif()
+
+# fx_plugin(<nimi> <koodi> <hakemisto>): yhteinen runko, algoritmit hakemistosta Source/<hakemisto>
+function(fx_plugin NAME CODE DIR)
+    juce_add_plugin(${NAME}
+        COMPANY_NAME "s2000591"
+        PRODUCT_NAME "${NAME}"
+        IS_SYNTH FALSE
+        NEEDS_MIDI_INPUT TRUE
+        NEEDS_MIDI_OUTPUT FALSE
+        IS_MIDI_EFFECT FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD FALSE
+        PLUGIN_MANUFACTURER_CODE S2k5
+        PLUGIN_CODE ${CODE}
+        VST3_CATEGORIES Fx Reverb Delay
+        FORMATS VST3)
+    target_sources(${NAME} PRIVATE
+        Source/${DIR}/Plugin.cpp
+        Source/Common/FxProcessor.cpp
+        Source/Common/FxEditor.cpp)
+    target_include_directories(${NAME} PRIVATE ${KIRJASTO})
+    target_compile_definitions(${NAME} PUBLIC
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_VST3_CAN_REPLACE_VST2=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0)
+    target_link_libraries(${NAME}
+        PRIVATE juce::juce_audio_utils
+        PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+endfunction()
+
+fx_plugin(Kaiku Kai1 Kaiku)
+fx_plugin(Viive Vii1 Viive)
+
+if(FX_BUILD_TESTS)
+    add_executable(AlgoTest tests/AlgoTest.cpp)
+    target_include_directories(AlgoTest PRIVATE ${KIRJASTO})
+endif()
+
+# käyttöliittymän kuvakaappaukset (kehitysapu, ei Windows-buildissa)
+option(FX_BUILD_SNAPSHOT "Build UI snapshot tool" OFF)
+if(FX_BUILD_SNAPSHOT)
+    juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
+    target_sources(Snapshot PRIVATE tools/Snapshot.cpp Source/Common/FxProcessor.cpp Source/Common/FxEditor.cpp)
+    target_include_directories(Snapshot PRIVATE ${KIRJASTO})
+    target_compile_definitions(Snapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="dev")
+    target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()
