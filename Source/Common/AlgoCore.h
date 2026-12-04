@@ -60,6 +60,12 @@ struct AlgoDef
     std::vector<std::pair<std::string, float>> macroA, macroB;
 };
 
+// makron tehdastila B algoritmille id (A = oletukset): "kesystä villiin"
+inline void setMacroB (std::vector<AlgoDef>& v, const char* id, std::vector<std::pair<std::string, float>> b)
+{
+    for (auto& d : v) if (d.id == id) d.macroB = std::move (b);
+}
+
 // makron tila (A tai B) täysiksi arvoiksi PSpec-järjestyksessä
 inline std::vector<float> macroSnapshot (const AlgoDef& d, bool b)
 {

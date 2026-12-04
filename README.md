@@ -21,6 +21,11 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 - **Jäädytys**: häntä jää soimaan. Toimii algoritmeissa, jotka tukevat sitä; muissa nappi on himmeä.
 - **Tahdistus + Jako**: aika tulee isännän tempoista (1/64 … 2/1, trioli ja pisteellinen). Algoritmin oma Aika-nuppi ei silloin vaikuta.
 - **MIDI-sisääntulo**: Viritetty ja Sointuviive lisäävät soitetut sävelet valittujen sävelten päälle.
+- **Makro** (kaikissa kolmessa): iso nuppi liu'uttaa tallennetusta tilasta A tilaan B ne säätimet, joissa A ja B eroavat (◆).
+  Jokaisella algoritmilla on omat tilansa. Kaiussa ja Viiveessä tehtaan A = oletukset ja B = sama algoritmi villinä
+  (isompi, pidempi, feedback, modulaatio ja algoritmin omat erikoisuudet täysillä), ja makro on oletuksena pois päältä,
+  joten nupit toimivat kuten ennen. Nupin kääntäminen laittaa makron päälle. Ks. Sadekoneen makro alla.
+  Vanhat projektit aukeavat makro pois päältä.
 - **Turvaketju** (`kh::SafetyChain`) on aina viimeisenä: NaN-vahti, DC-esto ja limitteri −1 dBFS:ssä.
 - Tulo voi olla mono tai stereo, ja ulos tulee aina stereo.
 
@@ -150,6 +155,10 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 3. Käyttöliittymä ja parametrit syntyvät listasta automaattisesti. Parametrien id:t (`<algoritmi>_<parametri>`) ovat pysyviä, joten vanhat projektit aukeavat ennallaan.
 
 ## Muutokset
+
+### 0.3.0 (4.12.2026)
+
+- Makro myös Kaikuun ja Viiveeseen: jokaiselle 25 algoritmille tehtaan B-tila ("villi"), makro oletuksena pois. `tools/MacroDemo.cpp` renderöi makrodemon mistä tahansa algoritmista.
 
 ### 0.2.1 (4.12.2026)
 

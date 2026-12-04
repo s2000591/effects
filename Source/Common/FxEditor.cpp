@@ -232,8 +232,12 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     {
         PSpec ms; ms.id = "macro"; ms.name = "MAKRO"; ms.unit = "%";
         ms.tip = "Liu'uttaa tilasta A tilaan B ne säätimet, joissa A ja B eroavat (merkitty ◆). Muut säätimet toimivat normaalisti. "
-                 "Tehtaan A = tihku, B = myrsky";
+                 "Nupin kääntäminen laittaa makron päälle";
         macroKnob = makeCtrl ("macro", ms);
+        macroKnob->slider->onDragStart = [this] {
+            if (! proc.macroActive())
+                if (auto* on = proc.apvts.getParameter ("macroOn")) on->setValueNotifyingHost (1.0f);
+        };
         macroKnob->label.setColour (Label::textColourId, look.accent);
         macroKnob->label.setFont (FontOptions (14.0f, Font::bold));
         macroOnBtn.setButtonText (String::fromUTF8 ("Makro päällä"));
@@ -244,7 +248,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
         storeB.setTooltip ("Nykyiset nupit tilaksi B (makro oikealla)");
         recallA.setTooltip (String::fromUTF8 ("Tila A nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
         recallB.setTooltip (String::fromUTF8 ("Tila B nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
-        factoryBtn.setTooltip ("Tehtaan tilat takaisin: A = tihku, B = myrsky");
+        factoryBtn.setTooltip ("Tehtaan tilat takaisin. Kaiussa ja Viiveessä A = oletukset ja B = sama algoritmi villinä, Sadekoneessa A = tihku ja B = myrsky");
         storeA.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), false); updateMacroMarks (true); };
         storeB.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), true); updateMacroMarks (true); };
         recallA.onClick = [this] { proc.recallSnapshot (proc.currentAlgo(), false); };

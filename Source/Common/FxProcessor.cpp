@@ -58,8 +58,8 @@ AudioProcessorValueTreeState::ParameterLayout FxProcessor::makeLayout (const Plu
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "div", 1 }, "Jako", divs, info.divDefault));
     if (info.macro)
     {
-        fl ("macro", "Makro", { 0.0f, 1.0f }, 0.3f, pct);
-        L.add (std::make_unique<AudioParameterBool> (ParameterID { "macroOn", 1 }, String::fromUTF8 ("Makro päällä"), true));
+        fl ("macro", "Makro", { 0.0f, 1.0f }, info.macroDefault, pct);
+        L.add (std::make_unique<AudioParameterBool> (ParameterID { "macroOn", 1 }, String::fromUTF8 ("Makro päällä"), info.macroOnDefault));
     }
 
     for (auto& d : info.defs)
@@ -261,7 +261,9 @@ void FxProcessor::setStateInformation (const void* data, int sizeInBytes)
     std::unique_ptr<XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml && xml->hasTagName (apvts.state.getType()))
     {
-        if (auto* mk = xml->getChildByName ("MAKRO"))
+        auto* mk = xml->getChildByName ("MAKRO");
+        const bool hadMacro = mk != nullptr;
+        if (mk)
         {
             const SpinLock::ScopedLockType lock (snapLock);
             for (size_t a = 0; a < info.defs.size(); ++a)
@@ -274,6 +276,9 @@ void FxProcessor::setStateInformation (const void* data, int sizeInBytes)
             xml->removeChildElement (mk, true);
         }
         apvts.replaceState (ValueTree::fromXml (*xml));
+        // projekti ajalta ennen makroa: makro pois, jotta se soi kuten tallennettaessa
+        if (info.macro && ! hadMacro)
+            if (auto* on = apvts.getParameter ("macroOn")) on->setValueNotifyingHost (0.0f);
     }
 }
 } // namespace fxp

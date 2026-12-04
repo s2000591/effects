@@ -234,6 +234,20 @@ inline std::vector<AlgoDef> kaikuAlgos()
             [] (kfx::Parvikaiku& a, const float* p, const Ctx&) { a.set (p[0], (int) p[1], p[2], p[3], p[4], 1.0); });
         v.push_back (d);
     }
+    // makron tehdastilat: A = oletukset, B = sama kaiku villinä (isompi, pidempi, modulaatio ja omat erikoisuudet täysillä)
+    setMacroB (v, "sali", { { "size", 1.0f }, { "decay", 12 }, { "tone", 0.85f }, { "diff", 0.95f }, { "mod", 0.75f }, { "early", 0.1f } });
+    setMacroB (v, "levy", { { "size", 0.95f }, { "decay", 0.92f }, { "damp", 0.1f }, { "bw", 1.0f }, { "mod", 0.8f } });
+    setMacroB (v, "huone", { { "size", 0.9f }, { "decay", 2.2f }, { "absorb", 0.1f }, { "dist", 0.8f }, { "width", 1.0f } });
+    setMacroB (v, "jousi", { { "len", 0.9f }, { "decay", 6 }, { "chirp", 1.0f }, { "drip", 0.8f }, { "shake", 0.8f } });
+    setMacroB (v, "aukko", { { "size", 1.0f }, { "grav", 0.95f }, { "mod", 0.8f }, { "rate", 0.8f }, { "bloom", 0.8f }, { "fb", 0.6f } });
+    setMacroB (v, "ilma", { { "size", 0.85f }, { "dense", 0.9f }, { "regen", 0.62f }, { "speed", 2 }, { "index", 0.6f }, { "mode", 2 } });
+    setMacroB (v, "toisaalla", { { "sw", 0.85f }, { "decay", 0.85f }, { "pitch", 12 }, { "mod", 0.6f } });
+    setMacroB (v, "luola", { { "lvlB", 1.2f }, { "size", 0.95f }, { "decay", 0.85f }, { "warp", 0.9f }, { "m1d", 0.7f }, { "m2d", 0.6f } });
+    setMacroB (v, "spektri", { { "decay", 20 }, { "width", 1.0f }, { "shim", 0.6f }, { "blur", 0.6f }, { "res", 0.4f } });
+    setMacroB (v, "meri", { { "size", 1.0f }, { "decay", 0.9f }, { "amt", 1.0f } });
+    setMacroB (v, "viritetty", { { "size", 0.9f }, { "decay", 0.9f }, { "temper", 1.0f } });
+    setMacroB (v, "valo", { { "size", 0.9f }, { "decay", 0.85f }, { "vint", 0.8f }, { "chaos", 0.9f }, { "auto", 0.6f }, { "ill", 0.6f } });
+    setMacroB (v, "parvi", { { "len", 10 }, { "mod", 0.7f }, { "dens", 0.95f } });
     return v;
 }
 } // namespace fxp

@@ -12,7 +12,9 @@ struct PluginInfo
     bool predelay = false;       // Esiviive-nuppi (kaiut)
     bool syncDefault = false;
     int divDefault = 9;          // divisions()-indeksi (9 = 1/4)
-    bool macro = false;          // makro: A/B-tilojen morffaus (Sadekone)
+    bool macro = false;          // makro: A/B-tilojen morffaus
+    float macroDefault = 0.0f;   // makronupin oletus
+    bool macroOnDefault = false; // makro päällä oletuksena
     float mixDefault = 0.3f;
     juce::uint32 accent = 0xff4fa3d9;
 };

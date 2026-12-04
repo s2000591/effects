@@ -269,6 +269,19 @@ inline std::vector<AlgoDef> viiveAlgos()
                 a.setScatter (p[5]); a.setWidth (p[6]); a.setSwarm (p[7], p[8]); a.setTone (p[9]); });
         v.push_back (d);
     }
+    // makron tehdastilat: A = oletukset, B = sama delay villinä (feedback, modulaatio ja omat erikoisuudet täysillä)
+    setMacroB (v, "perus", { { "fb", 0.85f }, { "mode", 1 }, { "lp", 4000 }, { "mod", 0.5f }, { "warm", 0.6f } });
+    setMacroB (v, "diffuusio", { { "fb", 0.9f }, { "diff", 0.95f }, { "dsize", 0.8f }, { "mod", 0.7f }, { "pp", 1 } });
+    setMacroB (v, "aikakone", { { "fb", 1.0f }, { "lp", 5000 }, { "res", 0.4f }, { "t2", 0.5f }, { "t4", 0.5f }, { "t6", 0.4f } });
+    setMacroB (v, "ilma", { { "size", 0.85f }, { "dense", 0.9f }, { "regen", 0.62f }, { "speed", 2 }, { "index", 0.6f }, { "mode", 2 } });
+    setMacroB (v, "luotain", { { "sens", 0.9f }, { "disp", 0.7f }, { "rev", 0.5f }, { "fb", 0.8f }, { "dmode", 2 }, { "cdepth", 0.5f } });
+    setMacroB (v, "spektri", { { "fb", 0.85f }, { "tilt", 0.9f }, { "scat", 0.8f }, { "shift", 7 } });
+    setMacroB (v, "rake", { { "dens", 60 }, { "fb", 0.7f }, { "pspread", 12 }, { "spray", 0.8f }, { "rev", 0.5f }, { "width", 1.0f } });
+    setMacroB (v, "kasetti", { { "fb", 0.95f }, { "wow", 0.7f }, { "flut", 0.5f }, { "age", 0.8f }, { "sat", 0.7f }, { "drop", 0.3f } });
+    setMacroB (v, "bbd", { { "fb", 0.95f }, { "aa", 0.2f }, { "mdep", 0.6f }, { "noise", 0.6f } });
+    setMacroB (v, "digi", { { "fb", 0.85f }, { "rate", 6000 }, { "bits", 6 }, { "alias", 0.9f }, { "glitch", 0.5f }, { "berr", 0.3f } });
+    setMacroB (v, "sointu", { { "fb", 0.95f }, { "kide", 1.0f }, { "damp", 0.1f } });
+    setMacroB (v, "parvi", { { "taps", 28 }, { "fb", 0.6f }, { "curve", 0.8f }, { "scat", 0.7f }, { "width", 1.0f }, { "swd", 0.7f } });
     return v;
 }
 } // namespace fxp

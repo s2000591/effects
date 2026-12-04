@@ -159,6 +159,40 @@ int main()
             for (int i = 0; i < B; ++i) fin &= std::isfinite (L[(size_t) i]) && std::abs (L[(size_t) i]) < 4;
         }
         check (fin, "Sadekone: makro 0 -> 1 kesken soiton, äärellinen");
+
+        // kaikkien pluginien kaikki algoritmit: B:n id:t olemassa, arvot rajoissa, makro koko alueella äärellinen
+        for (auto set : { kaikuAlgos(), viiveAlgos() })
+        {
+            FxEngine en; en.init (set); en.prepare (fs);
+            for (size_t a = 0; a < set.size(); ++a)
+            {
+                const auto& dd = set[a];
+                bool idsOk = true, rng = true; int nd = 0;
+                for (auto& o : dd.macroB)
+                {
+                    bool found = false;
+                    for (auto& p : dd.params) if (p.id == o.first) { found = true; rng &= o.second >= p.min && o.second <= p.max; }
+                    idsOk &= found;
+                }
+                const auto a0 = macroSnapshot (dd, false), b0 = macroSnapshot (dd, true);
+                for (size_t k = 0; k < a0.size(); ++k) nd += a0[k] != b0[k];
+                Globals gl; gl.algo = (int) a; gl.mix = 0.5f; en.setGlobals (gl);
+                bool f2 = true; float pk = 0;
+                for (int blk = 0; blk < 700; ++blk)
+                {
+                    const float m = std::min (1.0f, blk / 500.0f);
+                    auto& v = en.values ((int) a);
+                    for (size_t k = 0; k < v.size(); ++k) v[k] = morphValue (dd.params[k], a0[k], b0[k], m);
+                    for (int i = 0; i < B; ++i) { L[(size_t) i] = blk < 400 ? N (g) : 0.0f; R[(size_t) i] = L[(size_t) i]; }
+                    en.process (L.data(), R.data(), B, 120);
+                    for (int i = 0; i < B; ++i) { f2 &= std::isfinite (L[(size_t) i]) && std::isfinite (R[(size_t) i]); pk = std::max (pk, std::abs (L[(size_t) i])); }
+                }
+                char buf[200];
+                std::snprintf (buf, sizeof buf, "makro %-16s B: %d säädintä, id:t %s, rajoissa %s, äärellinen (huippu %.2f)",
+                               dd.name.c_str(), nd, idsOk ? "ok" : "VÄÄRIN", rng ? "ok" : "EI", pk);
+                check (idsOk && rng && nd >= 3 && f2 && pk < 4.0f, buf);
+            }
+        }
     }
     runSet ("Kaiku", kaikuAlgos());
     runSet ("Viive", viiveAlgos());

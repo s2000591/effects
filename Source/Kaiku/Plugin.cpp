@@ -11,6 +11,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
     info.syncDefault = false;
     info.mixDefault = 0.3f;
     info.accent = 0xff4fa3d9; // sininen
+    info.macro = true;         // makro pois päältä oletuksena: nupit toimivat kuten ennen
     return new fxp::FxProcessor (std::move (info));
 }
 #endif

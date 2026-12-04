@@ -27,11 +27,11 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     juce::File dir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
     dir.createDirectory();
-    fxp::PluginInfo k; k.name = "Kaiku"; k.defs = fxp::kaikuAlgos(); k.predelay = true; k.accent = 0xff4fa3d9;
+    fxp::PluginInfo k; k.name = "Kaiku"; k.defs = fxp::kaikuAlgos(); k.predelay = true; k.macro = true; k.accent = 0xff4fa3d9;
     shoot (std::move (k), { 0, 5, 7, 10 }, dir);
-    fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.accent = 0xffe8893a;
+    fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.macro = true; v.accent = 0xffe8893a;
     shoot (std::move (v), { 0, 2, 4, 10 }, dir);
-    fxp::PluginInfo s; s.name = "Sadekone"; s.defs = fxp::sadekoneAlgos(); s.syncDefault = true; s.divDefault = 13; s.macro = true; s.accent = 0xff4fc3c8;
+    fxp::PluginInfo s; s.name = "Sadekone"; s.defs = fxp::sadekoneAlgos(); s.syncDefault = true; s.divDefault = 13; s.macro = true; s.macroDefault = 0.3f; s.macroOnDefault = true; s.accent = 0xff4fc3c8;
     shoot (std::move (s), { 0 }, dir);
     return 0;
 }
