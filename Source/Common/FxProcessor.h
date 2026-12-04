@@ -12,6 +12,7 @@ struct PluginInfo
     bool predelay = false;       // Esiviive-nuppi (kaiut)
     bool syncDefault = false;
     int divDefault = 9;          // divisions()-indeksi (9 = 1/4)
+    bool macro = false;          // makro: A/B-tilojen morffaus (Sadekone)
     float mixDefault = 0.3f;
     juce::uint32 accent = 0xff4fa3d9;
 };
@@ -53,6 +54,16 @@ public:
     int currentAlgo() const { return (int) apvts.getRawParameterValue ("algo")->load(); }
     void resetAlgoToDefaults (int algo);
 
+    // --- makro (vain kun info.macro) ---
+    // A ja B ovat tallennettuja tiloja. Makro liu'uttaa niitä säätimiä, joissa A ja B eroavat; muut toimivat normaalisti.
+    void storeSnapshot (int algo, bool b);    // nykyiset nupit -> A tai B
+    void recallSnapshot (int algo, bool b);   // A tai B -> nupit (ja makro pois, jotta muokkaus kuuluu)
+    void factorySnapshots (int algo);         // tehtaan A ja B takaisin
+    std::vector<bool> macroMask (int algo) const;
+    float effectiveValue (int algo, int k) const;   // mitä säädin oikeasti soi (makron kanssa)
+    bool macroActive() const { return info.macro && raw ("macroOn") > 0.5f; }
+    float macroValue() const { return info.macro ? raw ("macro") : 0.0f; }
+
     PluginInfo info;
     juce::AudioProcessorValueTreeState apvts;
 
@@ -60,6 +71,9 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout (const PluginInfo& info);
     float raw (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
 
+    std::vector<std::vector<float>> snapA, snapB;
+    mutable juce::SpinLock snapLock;
+    float macroS = -1.0f;
     FxEngine engine;
     kh::SafetyChain safety;
     std::vector<std::vector<std::atomic<float>*>> algoParams;

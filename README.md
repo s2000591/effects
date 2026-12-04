@@ -106,7 +106,21 @@ kuvio antaa paikat, ja kaaret liu'uttavat arvoja ensimmäisestä hanasta viimeis
   (kamman sävel tulee soitetusta sävelestä).
 - **Jäädytys** pitää sateen soimassa.
 
-Esimerkkiäänet: kirjaston `samples/sk01`–`sk04`.
+### Makro
+
+Iso **MAKRO**-nuppi liu'uttaa tilasta **A** tilaan **B**. Se ohjaa vain niitä säätimiä, joissa A ja B eroavat. Ne on merkitty
+◆-merkillä ja himmennetty, ja niiden arvoteksti näyttää soivan arvon. Muut säätimet toimivat normaalisti.
+
+- Tehtaan tilat: **A = tihku** (3 hanaa, tasainen, tumma ja kesy) ja **B = myrsky** (16 hanaa, Pisarat-kuvio, satunnaisuus,
+  korkea resonanssi ja feedback, kirkas suodinkaari, sävelkaari +7). Aika, sävel, rae, siemen ja kampa eivät ole mukana.
+- Taajuudet ja ajat liukuvat logaritmisesti, hanojen määrä porrastuu yksi kerrallaan, ja valinnat (kuvio) vaihtuvat keskikohdassa.
+- Omat tilat:
+  1. **Hae A** tuo tilan A nuppeihin ja ottaa makron pois päältä, jotta kuulet nupit sellaisinaan.
+  2. Muokkaa nuppeja ja paina **Tallenna A**. Tee samoin B:lle.
+  3. Laita **Makro päällä** takaisin.
+- **Tehdas A/B** palauttaa tihkun ja myrskyn. Tilat tallentuvat projektiin, ja Makro-nuppia voi automatisoida.
+
+Esimerkkiäänet: kirjaston `samples/sk01`–`sk05` (`sk05` = makro tihkusta myrskyyn ja takaisin).
 
 Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emulaatioita tai koodikopioita.
 
@@ -139,7 +153,7 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 
 ### 0.2.0 (4.12.2026)
 
-- Uusi plugin **Sadekone** (Rainmaker-henkinen). Yhden algoritmin pluginissa algoritmivalitsin on piilossa, ja pluginille voi antaa oman oletusjaon (`PluginInfo::divDefault`).
+- Uusi plugin **Sadekone** (Rainmaker-henkinen) ja sen **makro**: A/B-tilojen morffaus, tehdastilat tihku ja myrsky (`PluginInfo::macro`, `AlgoDef::macroA/B`). Yhden algoritmin pluginissa algoritmivalitsin on piilossa, ja pluginille voi antaa oman oletusjaon (`PluginInfo::divDefault`).
 
 ### 0.1.0 (1.12.2026)
 

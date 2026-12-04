@@ -56,7 +56,30 @@ struct AlgoDef
     bool timed = false;    // käyttää tahdistusta (Jako)
     bool notes = false;    // ottaa MIDI-säveliä
     std::function<std::unique_ptr<Algo>()> make;
+    // makron tehdastilat A ja B: poikkeamat oletuksista (parametrin id, arvo). Tyhjä = oletus
+    std::vector<std::pair<std::string, float>> macroA, macroB;
 };
+
+// makron tila (A tai B) täysiksi arvoiksi PSpec-järjestyksessä
+inline std::vector<float> macroSnapshot (const AlgoDef& d, bool b)
+{
+    std::vector<float> v;
+    for (auto& p : d.params) v.push_back (p.def);
+    for (auto& o : (b ? d.macroB : d.macroA))
+        for (size_t k = 0; k < d.params.size(); ++k)
+            if (d.params[k].id == o.first) v[k] = o.second;
+    return v;
+}
+
+// arvo A:n ja B:n välillä (m 0..1): taajuudet ja ajat (logaritminen nuppi) liukuvat geometrisesti, kokonaisluvut
+// pyöristetään, valinnat ja kytkimet vaihtuvat keskikohdassa
+inline float morphValue (const PSpec& p, float a, float b, float m)
+{
+    if (p.type == PType::Choice || p.type == PType::Toggle) return m < 0.5f ? a : b;
+    if (p.type == PType::Int) return std::round (a + (b - a) * m);
+    if (p.centre > 0 && p.min > 0 && a > 0 && b > 0) return a * std::pow (b / a, m);
+    return a + (b - a) * m;
+}
 
 // --- apurit PSpec-listoihin -------------------------------------------------
 inline PSpec pf (const char* id, const char* name, float mn, float mx, float def, const char* unit, const char* tip, float centre = 0)

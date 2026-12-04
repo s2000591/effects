@@ -59,6 +59,15 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> freezeAtt, syncAtt;
     juce::GroupComponent gGlobal, gAlgo;
     std::vector<std::unique_ptr<Ctrl>> globals, algoCtrls;
+    // makro (vain kun PluginInfo::macro)
+    std::unique_ptr<Ctrl> macroKnob;
+    juce::ToggleButton macroOnBtn;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> macroOnAtt;
+    juce::TextButton storeA { "Tallenna A" }, storeB { "Tallenna B" }, recallA { "Hae A" }, recallB { "Hae B" }, factoryBtn { "Tehdas A/B" };
+    std::vector<bool> shownMask;
+    bool shownMacroOn = false;
+    float shownMacroV = -1.0f;
+    void updateMacroMarks (bool force);
     juce::TooltipWindow tooltips { this, 500 };
     int shown = -1, algoAreaH = 200;
 

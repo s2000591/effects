@@ -44,6 +44,12 @@ inline std::vector<AlgoDef> sadekoneAlgos()
         pf ("clvl", "Kampa-taso", 0, 1.5f, 1, "%", "Kamman voimakkuus"),
         pt ("cmidi", "MIDI-sävel", false, "Kamman sävel tulee viimeksi soitetusta MIDI-sävelestä"),
     };
+    // makron tehdastilat: A = tihku (harva, tumma, kesy), B = myrsky (tiheä, satunnainen, resonoiva, nouseva sävel).
+    // Aika, sävel, rae, siemen ja kampa eivät ole mukana, joten ne toimivat aina nupeista
+    d.macroA = { { "taps", 3 }, { "pattern", 0 }, { "levels", -0.7f }, { "spread", 0.25f }, { "fb", 0.12f }, { "fbtone", -0.35f },
+                 { "fhz", 900 }, { "res", 0.15f }, { "fcurve", 0.1f }, { "pcurve", 0 }, { "rnd", 0 } };
+    d.macroB = { { "taps", 16 }, { "pattern", 7 }, { "levels", 0.15f }, { "spread", 1.0f }, { "fb", 0.82f }, { "fbtone", 0.25f },
+                 { "fhz", 3800 }, { "res", 0.85f }, { "fcurve", 0.85f }, { "pcurve", 7 }, { "rnd", 0.6f } };
     d.make = maker<kfx::Sadekone> ([] (kfx::Sadekone& a, double fs) { a.prepare (fs, 10.0); a.setMix (1.0); },
         [] (kfx::Sadekone& a, const float* p, const Ctx& c) {
             a.setTime (timeSec (c, p[0])); a.setTaps ((int) p[1]); a.setPattern ((int) p[2]);

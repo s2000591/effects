@@ -128,6 +128,38 @@ static void runSet (const char* plugin, const std::vector<AlgoDef>& defs)
 
 int main()
 {
+    // makro: tehdastilat ja morffaus
+    {
+        std::printf ("\n== Makro ==\n");
+        const auto d = sadekoneAlgos()[0];
+        const auto sA = macroSnapshot (d, false), sB = macroSnapshot (d, true);
+        int diff = 0; bool inRange = true;
+        for (size_t k = 0; k < d.params.size(); ++k)
+        {
+            diff += sA[k] != sB[k];
+            inRange &= sA[k] >= d.params[k].min && sA[k] <= d.params[k].max && sB[k] >= d.params[k].min && sB[k] <= d.params[k].max;
+        }
+        check (diff == 11 && inRange, "Sadekone: tehtaan A/B eroavat 11 säätimessä, kaikki rajoissa");
+        const auto& hz = d.params[9];   // fhz: logaritminen
+        check (std::abs (morphValue (hz, 900, 3600, 0.5f) - 1800) < 1, "morph: taajuus liukuu geometrisesti (900 -> 3600, puoliväli 1800)");
+        check (morphValue (d.params[1], 3, 16, 0.5f) == 10, "morph: kokonaisluku pyöristyy (3 -> 16, puoliväli 10)");
+        check (morphValue (d.params[2], 0, 7, 0.49f) == 0 && morphValue (d.params[2], 0, 7, 0.5f) == 7, "morph: valinta vaihtuu keskellä");
+        // koko makroalue soi äärellisenä
+        FxEngine e; e.init (sadekoneAlgos()); e.prepare (fs);
+        std::mt19937 g (3); std::normal_distribution<float> N (0, 0.3f);
+        std::vector<float> L (B), R (B);
+        bool fin = true;
+        for (int blk = 0; blk < 2000; ++blk)
+        {
+            const float m = (float) blk / 1999.0f;
+            auto& v = e.values (0);
+            for (size_t k = 0; k < v.size(); ++k) v[k] = sA[k] != sB[k] ? morphValue (d.params[k], sA[k], sB[k], m) : d.params[k].def;
+            for (int i = 0; i < B; ++i) { L[(size_t) i] = N (g); R[(size_t) i] = N (g); }
+            e.process (L.data(), R.data(), B, 120);
+            for (int i = 0; i < B; ++i) fin &= std::isfinite (L[(size_t) i]) && std::abs (L[(size_t) i]) < 4;
+        }
+        check (fin, "Sadekone: makro 0 -> 1 kesken soiton, äärellinen");
+    }
     runSet ("Kaiku", kaikuAlgos());
     runSet ("Viive", viiveAlgos());
     runSet ("Sadekone", sadekoneAlgos());

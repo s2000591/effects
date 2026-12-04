@@ -228,6 +228,31 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     glob ("duck", "Duckaus", "%", "Märkä painuu alas, kun kuiva soi, ja nousee taukojen ajaksi");
     glob ("out", "Ulos", "dB", "Ulostulotaso");
 
+    if (info.macro)
+    {
+        PSpec ms; ms.id = "macro"; ms.name = "MAKRO"; ms.unit = "%";
+        ms.tip = "Liu'uttaa tilasta A tilaan B ne säätimet, joissa A ja B eroavat (merkitty ◆). Muut säätimet toimivat normaalisti. "
+                 "Tehtaan A = tihku, B = myrsky";
+        macroKnob = makeCtrl ("macro", ms);
+        macroKnob->label.setColour (Label::textColourId, look.accent);
+        macroKnob->label.setFont (FontOptions (14.0f, Font::bold));
+        macroOnBtn.setButtonText (String::fromUTF8 ("Makro päällä"));
+        macroOnBtn.setTooltip (String::fromUTF8 ("Pois päältä nupit soivat sellaisinaan (muokkaa tiloja näin)"));
+        macroOnAtt = std::make_unique<AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "macroOn", macroOnBtn);
+        addAndMakeVisible (macroOnBtn);
+        storeA.setTooltip ("Nykyiset nupit tilaksi A (makro vasemmalla)");
+        storeB.setTooltip ("Nykyiset nupit tilaksi B (makro oikealla)");
+        recallA.setTooltip (String::fromUTF8 ("Tila A nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
+        recallB.setTooltip (String::fromUTF8 ("Tila B nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
+        factoryBtn.setTooltip ("Tehtaan tilat takaisin: A = tihku, B = myrsky");
+        storeA.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), false); updateMacroMarks (true); };
+        storeB.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), true); updateMacroMarks (true); };
+        recallA.onClick = [this] { proc.recallSnapshot (proc.currentAlgo(), false); };
+        recallB.onClick = [this] { proc.recallSnapshot (proc.currentAlgo(), true); };
+        factoryBtn.onClick = [this] { proc.factorySnapshots (proc.currentAlgo()); updateMacroMarks (true); };
+        for (auto* b : { &storeA, &storeB, &recallA, &recallB, &factoryBtn }) addAndMakeVisible (*b);
+    }
+
     int maxH = 0;
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
@@ -249,6 +274,47 @@ void FxEditor::timerCallback()
 {
     const int a = proc.currentAlgo();
     if (a != shown) buildAlgo (a);
+    updateMacroMarks (false);
+}
+
+// makron ohjaamat säätimet: ◆ nimen edessä, korostusväri ja himmeä nuppi (nupin arvo ei silloin soi)
+void FxEditor::updateMacroMarks (bool force)
+{
+    if (! proc.getInfo().macro) return;
+    const auto mask = proc.macroMask (shown);
+    const bool on = proc.macroActive();
+    if (! force && mask == shownMask && on == shownMacroOn)
+    {
+        // makron liikkuessa päivitetään ohjattujen nuppien arvotekstit
+        const float mv = proc.macroValue();
+        if (on && mv != shownMacroV)
+        {
+            shownMacroV = mv;
+            for (size_t k = 0; k < algoCtrls.size() && k < mask.size(); ++k)
+                if (mask[k] && algoCtrls[k]->slider) algoCtrls[k]->slider->updateText();
+        }
+        return;
+    }
+    shownMacroV = proc.macroValue();
+    shownMask = mask; shownMacroOn = on;
+    for (size_t k = 0; k < algoCtrls.size() && k < mask.size(); ++k)
+    {
+        auto& c = *algoCtrls[k];
+        const bool m = mask[k];
+        const String nm = String::fromUTF8 (c.spec.name.c_str());
+        c.label.setText (m ? String::fromUTF8 ("◆ ") + nm : nm, dontSendNotification);
+        c.label.setColour (Label::textColourId, m ? (on ? look.accent : look.accent.withAlpha (0.55f)) : dim.brighter (0.4f));
+        if (auto* comp = c.main()) comp->setAlpha (m && on ? 0.45f : 1.0f);
+        if (c.toggle) c.toggle->setButtonText (m ? String::fromUTF8 ("◆ ") + nm : nm);
+        if (c.slider)
+        {
+            // makron ohjaamassa nupissa arvoteksti näyttää soivan arvon (nuppi itse jää paikalleen)
+            const PSpec spec = c.spec; const int a = shown, kk = (int) k;
+            if (m && on) c.slider->textFromValueFunction = [this, spec, a, kk] (double) { return formatValue (spec, proc.effectiveValue (a, kk)); };
+            else c.slider->textFromValueFunction = [spec] (double v) { return formatValue (spec, (float) v); };
+            c.slider->updateText();
+        }
+    }
 }
 
 void FxEditor::buildAlgo (int algo)
@@ -265,6 +331,8 @@ void FxEditor::buildAlgo (int algo)
     syncBtn.setEnabled (d.timed);
     divBox.setEnabled (d.timed);
     divBox.setAlpha (d.timed ? 1.0f : 0.4f);
+    shownMask.clear();
+    updateMacroMarks (true);
     resized();
     repaint();
 }
@@ -303,9 +371,27 @@ void FxEditor::resized()
     gGlobal.setBounds (gb);
     {
         auto in = gb.reduced (10).withTrimmedTop (16);
+        // makro oikeaan reunaan: iso nuppi ja napit kahdessa sarakkeessa
+        if (macroKnob)
+        {
+            auto mb = in.removeFromRight (330);
+            auto knob = mb.removeFromLeft (120);
+            macroKnob->label.setBounds (knob.removeFromTop (16));
+            macroKnob->slider->setBounds (knob);
+            mb.removeFromLeft (6);
+            const int bh = mb.getHeight() / 3;
+            auto c1 = mb.removeFromLeft (mb.getWidth() / 2), c2 = mb;
+            macroOnBtn.setBounds (c1.removeFromTop (bh).reduced (2));
+            storeA.setBounds (c1.removeFromTop (bh).reduced (2));
+            recallA.setBounds (c1.removeFromTop (bh).reduced (2));
+            factoryBtn.setBounds (c2.removeFromTop (bh).reduced (2));
+            storeB.setBounds (c2.removeFromTop (bh).reduced (2));
+            recallB.setBounds (c2.removeFromTop (bh).reduced (2));
+        }
+        const int gw = macroKnob ? jmin (kCellW, in.getWidth() / jmax (1, (int) globals.size())) : kCellW;
         for (auto& c : globals)
         {
-            auto cell = in.removeFromLeft (kCellW);
+            auto cell = in.removeFromLeft (gw);
             c->label.setBounds (cell.removeFromTop (16));
             c->slider->setBounds (cell);
         }

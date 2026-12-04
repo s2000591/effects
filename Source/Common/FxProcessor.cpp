@@ -56,6 +56,11 @@ AudioProcessorValueTreeState::ParameterLayout FxProcessor::makeLayout (const Plu
     StringArray divs;
     for (auto& d : divisions()) divs.add (d.first);
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "div", 1 }, "Jako", divs, info.divDefault));
+    if (info.macro)
+    {
+        fl ("macro", "Makro", { 0.0f, 1.0f }, 0.3f, pct);
+        L.add (std::make_unique<AudioParameterBool> (ParameterID { "macroOn", 1 }, String::fromUTF8 ("Makro päällä"), true));
+    }
 
     for (auto& d : info.defs)
         for (auto& p : d.params)
@@ -103,6 +108,8 @@ FxProcessor::FxProcessor (PluginInfo i)
         std::vector<std::atomic<float>*> v;
         for (auto& p : d.params) v.push_back (apvts.getRawParameterValue (algoParamId (d, p)));
         algoParams.push_back (v);
+        snapA.push_back (macroSnapshot (d, false));
+        snapB.push_back (macroSnapshot (d, true));
     }
 }
 
@@ -136,10 +143,19 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     g.width = raw ("width"); g.duck = raw ("duck"); g.outDb = raw ("out");
     g.freeze = raw ("freeze") > 0.5f; g.sync = raw ("sync") > 0.5f; g.div = (int) raw ("div");
     engine.setGlobals (g);
+    const bool mOn = macroActive();
+    // makro silotetaan blokin välein (~20 ms), ettei hyppy naksahda
+    if (mOn) { const float m = macroValue(); macroS = macroS < 0 ? m : macroS + 0.25f * (m - macroS); if (std::abs (m - macroS) < 1e-4f) macroS = m; }
+    SpinLock::ScopedTryLockType lock (snapLock);
     for (size_t a = 0; a < algoParams.size(); ++a)
     {
         auto& v = engine.values ((int) a);
-        for (size_t k = 0; k < algoParams[a].size(); ++k) v[k] = algoParams[a][k]->load();
+        const auto& ps = info.defs[a].params;
+        for (size_t k = 0; k < algoParams[a].size(); ++k)
+        {
+            v[k] = algoParams[a][k]->load();
+            if (mOn && lock.isLocked() && snapA[a][k] != snapB[a][k]) v[k] = morphValue (ps[k], snapA[a][k], snapB[a][k], macroS);
+        }
     }
     for (const auto meta : midi)
     {
@@ -169,6 +185,54 @@ void FxProcessor::resetAlgoToDefaults (int algo)
             prm->setValueNotifyingHost (prm->convertTo0to1 (p.def));
 }
 
+void FxProcessor::storeSnapshot (int algo, bool b)
+{
+    if (! isPositiveAndBelow (algo, (int) info.defs.size())) return;
+    std::vector<float> v;
+    for (auto* p : algoParams[(size_t) algo]) v.push_back (p->load());
+    const SpinLock::ScopedLockType lock (snapLock);
+    (b ? snapB : snapA)[(size_t) algo] = v;
+}
+
+void FxProcessor::recallSnapshot (int algo, bool b)
+{
+    if (! isPositiveAndBelow (algo, (int) info.defs.size())) return;
+    std::vector<float> v;
+    { const SpinLock::ScopedLockType lock (snapLock); v = (b ? snapB : snapA)[(size_t) algo]; }
+    const auto& d = info.defs[(size_t) algo];
+    for (size_t k = 0; k < d.params.size(); ++k)
+        if (auto* prm = apvts.getParameter (algoParamId (d, d.params[k])))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (v[k]));
+    if (auto* on = apvts.getParameter ("macroOn")) on->setValueNotifyingHost (0.0f);
+}
+
+void FxProcessor::factorySnapshots (int algo)
+{
+    if (! isPositiveAndBelow (algo, (int) info.defs.size())) return;
+    const SpinLock::ScopedLockType lock (snapLock);
+    snapA[(size_t) algo] = macroSnapshot (info.defs[(size_t) algo], false);
+    snapB[(size_t) algo] = macroSnapshot (info.defs[(size_t) algo], true);
+}
+
+std::vector<bool> FxProcessor::macroMask (int algo) const
+{
+    std::vector<bool> m;
+    if (! isPositiveAndBelow (algo, (int) info.defs.size())) return m;
+    const SpinLock::ScopedLockType lock (snapLock);
+    for (size_t k = 0; k < snapA[(size_t) algo].size(); ++k) m.push_back (snapA[(size_t) algo][k] != snapB[(size_t) algo][k]);
+    return m;
+}
+
+float FxProcessor::effectiveValue (int algo, int k) const
+{
+    if (! isPositiveAndBelow (algo, (int) info.defs.size()) || ! isPositiveAndBelow (k, (int) algoParams[(size_t) algo].size())) return 0.0f;
+    const float knob = algoParams[(size_t) algo][(size_t) k]->load();
+    if (! macroActive()) return knob;
+    const SpinLock::ScopedLockType lock (snapLock);
+    const float a = snapA[(size_t) algo][(size_t) k], b = snapB[(size_t) algo][(size_t) k];
+    return a != b ? morphValue (info.defs[(size_t) algo].params[(size_t) k], a, b, macroValue()) : knob;
+}
+
 AudioProcessorEditor* FxProcessor::createEditor() { return new FxEditor (*this); }
 
 void FxProcessor::getStateInformation (MemoryBlock& destData)
@@ -176,6 +240,19 @@ void FxProcessor::getStateInformation (MemoryBlock& destData)
     auto state = apvts.copyState();
     std::unique_ptr<XmlElement> xml (state.createXml());
     xml->setAttribute ("version", JucePlugin_VersionString);
+    if (info.macro)
+    {
+        // makron tilat parametrien id:illä (pysyvät, vaikka parametreja lisättäisiin)
+        auto* mk = xml->createNewChildElement ("MAKRO");
+        const SpinLock::ScopedLockType lock (snapLock);
+        for (size_t a = 0; a < info.defs.size(); ++a)
+            for (size_t k = 0; k < info.defs[a].params.size(); ++k)
+            {
+                const String id = algoParamId (info.defs[a], info.defs[a].params[k]);
+                mk->setAttribute ("A_" + id, snapA[a][k]);
+                mk->setAttribute ("B_" + id, snapB[a][k]);
+            }
+    }
     copyXmlToBinary (*xml, destData);
 }
 
@@ -183,6 +260,20 @@ void FxProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml && xml->hasTagName (apvts.state.getType()))
+    {
+        if (auto* mk = xml->getChildByName ("MAKRO"))
+        {
+            const SpinLock::ScopedLockType lock (snapLock);
+            for (size_t a = 0; a < info.defs.size(); ++a)
+                for (size_t k = 0; k < info.defs[a].params.size(); ++k)
+                {
+                    const String id = algoParamId (info.defs[a], info.defs[a].params[k]);
+                    snapA[a][k] = (float) mk->getDoubleAttribute ("A_" + id, snapA[a][k]);
+                    snapB[a][k] = (float) mk->getDoubleAttribute ("B_" + id, snapB[a][k]);
+                }
+            xml->removeChildElement (mk, true);
+        }
         apvts.replaceState (ValueTree::fromXml (*xml));
+    }
 }
 } // namespace fxp

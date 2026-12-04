@@ -11,6 +11,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
     info.syncDefault = true;
     info.divDefault = 13;      // 1/1: koko sade kestää tahdin
     info.mixDefault = 0.4f;
+    info.macro = true;
     info.accent = 0xff4fc3c8; // sadevesi
     return new fxp::FxProcessor (std::move (info));
 }
