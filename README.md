@@ -4,7 +4,7 @@ Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.c
 
 | Plugin | Mitä |
 |---|---|
-| **Kaiku** | 13 vaihdettavaa kaikualgoritmia |
+| **Kaiku** | 20 vaihdettavaa kaikualgoritmia |
 | **Viive** | 12 vaihdettavaa delay-algoritmia |
 | **Sadekone** | Intellijel Rainmaker -henkinen 16 hanan rytmiviive ja kampa-resonaattori (yksinkertaistettu) |
 
@@ -46,6 +46,13 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 | Viritetty | Eventide Temperance | Kaiun sävy tulee valituista sävelistä (näppäimet ja MIDI) | |
 | Valo | Lese Hikari | 90-luvun levykaiku ja satunnaisuuden kartta, jossa on anomalioita | |
 | Parvikaiku | Soundtoys SpaceBlender | Tekstuuri muotoilee kaiun. Portti = portitettu 80-luvun rumpukaiku | |
+| Turpoama | Strymon BigSky **Swell** | Jokainen isku turpoaa sisään. Kuiva märkään + Mix oikealle = voluumipedaali-swell | ✓ |
+| Kukinta | BigSky **Bloom** | Häntä kiertää pitkässä silmukassa, joka kukkii esiin soiton jälkeen | ✓ |
+| Kuorokaiku | BigSky **Chorale** | Häntä laulaa vokaaliformanttien kautta, vokaali liikkuu tai seuraa soittoa | |
+| Epälineaarinen | AMS RMX16 **Nonlin** | Portti, takaperin, laskeva ja suhahdus | |
+| Katedraali | Meris Mercury7 **Cathedra** | Hännän jokainen kierros liukuu sävelessä (vektori) | ✓ |
+| Tumma tähti | Old Blood Noise **Dark Star** | Kaksi sävelsiirtoa, pad-kaiku, murskain ja suodin | ✓ |
+| Murska | Eventide **MangledVerb** | Kaiku säröön, särö kaikuun tai molemmat, portti | ✓ |
 
 ## Viive
 
@@ -155,6 +162,10 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 3. Käyttöliittymä ja parametrit syntyvät listasta automaattisesti. Parametrien id:t (`<algoritmi>_<parametri>`) ovat pysyviä, joten vanhat projektit aukeavat ennallaan.
 
 ## Muutokset
+
+### 0.4.0 (4.12.2026)
+
+- Kaikuun seitsemän uutta algoritmia (pedaalikaiut): Turpoama, Kukinta, Kuorokaiku, Epälineaarinen, Katedraali, Tumma tähti ja Murska, kaikilla makron B-tila. Esimerkkiäänet kirjaston `samples/pk01`–`pk09`.
 
 ### 0.3.0 (4.12.2026)
 

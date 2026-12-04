@@ -3,6 +3,7 @@
 #include "../Common/IlmakehaAlgo.h"
 #include "../Common/LambdaAlgo.h"
 #include "Reverbs.h"
+#include "Pedaalikaiut.h"
 
 namespace fxp
 {
@@ -234,6 +235,134 @@ inline std::vector<AlgoDef> kaikuAlgos()
             [] (kfx::Parvikaiku& a, const float* p, const Ctx&) { a.set (p[0], (int) p[1], p[2], p[3], p[4], 1.0); });
         v.push_back (d);
     }
+    // ================================================================== pedaalikaiut (4.12.2026)
+    // ------------------------------------------------------------------ Turpoama
+    {
+        AlgoDef d; d.id = "turpoama"; d.name = "Turpoama";
+        d.desc = "Strymon BigSky Swell -henkinen: jokainen uusi isku turpoaa sisään. Kuiva märkään tuo turvonneen kuivan märän mukaan: Mix oikealle = klassinen voluumipedaali-swell ilman iskua.";
+        d.freeze = true;
+        d.params = {
+            pf ("rise", "Nousu", 0.02f, 4, 0.7f, "s", "Kuinka kauan turpoaminen kestää", 0.6f),
+            pf ("sens", "Herkkyys", 0, 1, 0.6f, "%", "Kuinka hiljainen isku käynnistää turpoamisen"),
+            pf ("dry", "Kuiva märkään", 0, 1, 0.8f, "%", "Turvonnut kuiva ääni märän mukana"),
+            pf ("size", "Koko", 0, 1, 0.6f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 3.5f, "s", "Kaiun pituus", 3),
+            pf ("tone", "Sävy", 0, 1, 0.6f, "%", "Kaiun kirkkaus"),
+            pf ("mod", "Modulaatio", 0, 1, 0.3f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::Turpoama> ([] (kfx::Turpoama& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Turpoama& a, const float* p, const Ctx& c) { a.setSwell (p[0], p[1], p[2]); a.set (p[3], p[4], p[5], p[6]); a.setFreeze (c.freeze); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Kukinta
+    {
+        AlgoDef d; d.id = "kukinta"; d.name = "Kukinta";
+        d.desc = "BigSky Bloom -henkinen: kaiun häntä kiertää pitkässä diffuusissa silmukassa, joka kukkii esiin vasta soiton jälkeen ja paisuttaa hännän isommaksi kuin alkuperäinen ääni.";
+        d.freeze = true;
+        d.params = {
+            pf ("size", "Koko", 0, 1, 0.7f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 4, "s", "Kaiun pituus", 3),
+            pf ("len", "Pituus", 0, 1, 0.6f, "%", "Silmukan pituus 80–900 ms"),
+            pf ("fb", "Feedback", 0, 1, 0.7f, "%", "Kuinka kauan silmukka kierrättää: täysillä kukkii pitkään"),
+            pf ("bloom", "Kukinta", 0.1f, 6, 2, "s", "Kuinka hitaasti silmukka nousee esiin soiton jälkeen", 1.5f),
+            pf ("tone", "Sävy", 0, 1, 0.55f, "%", "Kirkkaus (myös silmukassa)"),
+            pf ("mod", "Modulaatio", 0, 1, 0.4f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::Kukinta> ([] (kfx::Kukinta& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Kukinta& a, const float* p, const Ctx& c) { a.set (p[0], p[1], p[5], p[6]); a.setBloom (p[2], p[3], p[4]); a.setFreeze (c.freeze); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Kuorokaiku
+    {
+        AlgoDef d; d.id = "kuoro"; d.name = "Kuorokaiku";
+        d.desc = "BigSky Chorale -henkinen: kaiun häntä laulaa vokaaliformanttien kautta (a – e – i – o – u). Vokaali liikkuu itsestään tai soiton voimakkuuden mukaan.";
+        d.params = {
+            pf ("vowel", "Vokaali", 0, 1, 0.2f, "%", "a → e → i → o → u"),
+            pf ("motion", "Liike", 0, 1, 0.6f, "%", "Kuinka paljon vokaali liikkuu itsestään"),
+            pf ("rate", "Nopeus", 0.01f, 4, 0.15f, "Hz", "Liikkeen nopeus", 0.3f),
+            pf ("dyn", "Dynaaminen", 0, 1, 0.3f, "%", "Kovempi soitto avaa vokaalia"),
+            pf ("choir", "Kuoro", 0, 1, 0.85f, "%", "Formanttien määrä: 0 = tavallinen kaiku"),
+            pf ("height", "Korkeus", -12, 12, 0, "st", "Formanttien siirto: alas = miesääni, ylös = lapsikuoro"),
+            pf ("size", "Koko", 0, 1, 0.75f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 5, "s", "Kaiun pituus", 3),
+            pf ("tone", "Sävy", 0, 1, 0.6f, "%", "Kirkkaus"),
+            pf ("mod", "Modulaatio", 0, 1, 0.3f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::Kuorokaiku> ([] (kfx::Kuorokaiku& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Kuorokaiku& a, const float* p, const Ctx&) { a.setChoir (p[0], p[1], p[2], p[4], p[5], p[3]); a.set (p[6], p[7], p[8], p[9]); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Epälineaarinen
+    {
+        AlgoDef d; d.id = "nonlin"; d.name = "Epälineaarinen";
+        d.desc = "AMS RMX16 Nonlin / BigSky Nonlinear: tiheä purske muotoillulla verholla. Portti = 80-luvun rumpukaiku, Takaperin nousee kohti loppua, Suhahdus nousee ja laskee.";
+        d.params = {
+            pc ("shape", "Muoto", "Portti|Takaperin|Laskeva|Suhahdus", 0, "Pursken verho"),
+            pf ("time", "Aika", 50, 1200, 300, "ms", "Pursken pituus", 300),
+            pf ("dens", "Tiheys", 0, 1, 0.7f, "%", "Hanoja 16–96"),
+            pf ("diff", "Diffuusio", 0, 1, 0.6f, "%", "Kuinka sileä purske on (pieni = rakeinen)"),
+            pf ("tone", "Sävy", 0, 1, 0.7f, "%", "Kirkkaus"),
+            pf ("width", "Leveys", 0, 1, 0.8f, "%", "0 = mono"),
+        };
+        d.make = maker<kfx::Epalineaarinen> ([] (kfx::Epalineaarinen& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Epalineaarinen& a, const float* p, const Ctx&) { a.setShape ((int) p[0]); a.set (p[1] * 0.001, p[2], p[3], p[4], p[5]); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Katedraali
+    {
+        AlgoDef d; d.id = "katedraali"; d.name = "Katedraali";
+        d.desc = "Meris Mercury7 Cathedra -henkinen: hännän jokainen kierros liukuu sävelessä vektorin verran. Pieni vektori = hitaasti laulava liukuma, iso = portaat ylös tai alas.";
+        d.freeze = true;
+        d.params = {
+            pf ("vec", "Vektori", -12, 12, 0.35f, "st", "Sävelsiirto kierrosta kohti"),
+            pf ("amt", "Määrä", 0, 1, 0.7f, "%", "Kuinka paljon liukuvaa häntää palaa kaikuun"),
+            pf ("drift", "Ajelehtiminen", 0, 1, 0.3f, "%", "Vektori huojuu hitaasti, kuin kuoro joka ei pysy vireessä"),
+            pf ("size", "Koko", 0, 1, 0.8f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 7, "s", "Kaiun pituus", 3),
+            pf ("tone", "Sävy", 0, 1, 0.55f, "%", "Kirkkaus"),
+            pf ("mod", "Modulaatio", 0, 1, 0.3f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::Katedraali> ([] (kfx::Katedraali& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Katedraali& a, const float* p, const Ctx& c) { a.setVector (p[0], p[1], p[2]); a.set (p[3], p[4], p[5], p[6]); a.setFreeze (c.freeze); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Tumma tähti
+    {
+        AlgoDef d; d.id = "tahti"; d.name = "Tumma tähti";
+        d.desc = "Old Blood Noise Dark Star -henkinen: kaksi sävelsiirtoa kaiun eteen, iso pad-kaiku, murskain ja yhden nupin suodin. Pehmeä nostaa märän hitaasti.";
+        d.freeze = true;
+        d.params = {
+            pi ("p1", "Sävel 1", -24, 24, -12, "Ensimmäinen sävelsiirto (puolisävelaskelin, 0 = siirtämätön)"),
+            pi ("p2", "Sävel 2", -24, 24, 7, "Toinen sävelsiirto"),
+            pf ("crush", "Murska", 0, 1, 0.3f, "%", "Näytetaajuus ja bitit alas"),
+            pf ("filter", "Suodin", -1, 1, -0.3f, "", "Vasemmalle alipäästö, oikealle ylipäästö, keskellä ohi"),
+            pf ("soft", "Pehmeä", 0, 1, 0.4f, "%", "Märkä nousee uudesta iskusta hitaasti (0–3 s)"),
+            pf ("size", "Koko", 0, 1, 0.9f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 8, "s", "Kaiun pituus", 3),
+            pf ("mod", "Modulaatio", 0, 1, 0.4f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::TummaTahti> ([] (kfx::TummaTahti& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::TummaTahti& a, const float* p, const Ctx& c) { a.setPitch (p[0], p[1]); a.setDark (p[2], p[3], p[4]); a.set (p[5], p[6], p[7]); a.setFreeze (c.freeze); });
+        v.push_back (d);
+    }
+    // ------------------------------------------------------------------ Murska
+    {
+        AlgoDef d; d.id = "murska"; d.name = "Murska";
+        d.desc = "Eventide MangledVerb -henkinen: kaiku säröön, särö kaiun sisällä (häntä paisuu ja puristuu) tai molemmat. Portti katkaisee hännän, kun soitto loppuu.";
+        d.freeze = true;
+        d.params = {
+            pf ("drive", "Drive", 0, 1, 0.6f, "%", "Särön määrä"),
+            pc ("place", "Paikka", "Jälkeen|Silmukassa|Molemmat", 0, "Jälkeen = kaiku säröön, Silmukassa = särö kaiun sisällä"),
+            pf ("tone", "Sävy", 0, 1, 0.55f, "%", "Särön jälkeinen alipäästö"),
+            pf ("gate", "Portti", 0, 1, 0, "%", "Häntä katkeaa, kun soitto hiljenee (0 = ohi)"),
+            pf ("size", "Koko", 0, 1, 0.6f, "%", "Kaiun koko"),
+            pf ("decay", "Decay", 0.3f, 20, 3, "s", "Kaiun pituus", 3),
+            pf ("mod", "Modulaatio", 0, 1, 0.3f, "%", "Hännän huojunta"),
+        };
+        d.make = maker<kfx::Murska> ([] (kfx::Murska& a, double fs) { a.prepare (fs); a.setMix (1.0); },
+            [] (kfx::Murska& a, const float* p, const Ctx& c) { a.setMangle (p[0], (int) p[1], p[2], p[3]); a.set (p[4], p[5], p[6]); a.setFreeze (c.freeze); });
+        v.push_back (d);
+    }
     // makron tehdastilat: A = oletukset, B = sama kaiku villinä (isompi, pidempi, modulaatio ja omat erikoisuudet täysillä)
     setMacroB (v, "sali", { { "size", 1.0f }, { "decay", 12 }, { "tone", 0.85f }, { "diff", 0.95f }, { "mod", 0.75f }, { "early", 0.1f } });
     setMacroB (v, "levy", { { "size", 0.95f }, { "decay", 0.92f }, { "damp", 0.1f }, { "bw", 1.0f }, { "mod", 0.8f } });
@@ -248,6 +377,13 @@ inline std::vector<AlgoDef> kaikuAlgos()
     setMacroB (v, "viritetty", { { "size", 0.9f }, { "decay", 0.9f }, { "temper", 1.0f } });
     setMacroB (v, "valo", { { "size", 0.9f }, { "decay", 0.85f }, { "vint", 0.8f }, { "chaos", 0.9f }, { "auto", 0.6f }, { "ill", 0.6f } });
     setMacroB (v, "parvi", { { "len", 10 }, { "mod", 0.7f }, { "dens", 0.95f } });
+    setMacroB (v, "turpoama", { { "rise", 3 }, { "size", 0.95f }, { "decay", 12 }, { "mod", 0.7f } });
+    setMacroB (v, "kukinta", { { "size", 1.0f }, { "decay", 10 }, { "len", 1.0f }, { "fb", 1.0f }, { "bloom", 4 }, { "mod", 0.7f } });
+    setMacroB (v, "kuoro", { { "motion", 1.0f }, { "rate", 0.6f }, { "dyn", 0.8f }, { "choir", 1.0f }, { "size", 1.0f }, { "decay", 12 } });
+    setMacroB (v, "nonlin", { { "shape", 1 }, { "time", 900 }, { "dens", 1.0f }, { "width", 1.0f } });
+    setMacroB (v, "katedraali", { { "vec", 1.0f }, { "amt", 1.0f }, { "drift", 0.8f }, { "size", 1.0f }, { "decay", 14 } });
+    setMacroB (v, "tahti", { { "crush", 0.8f }, { "filter", -0.6f }, { "soft", 0.8f }, { "decay", 16 }, { "mod", 0.8f } });
+    setMacroB (v, "murska", { { "drive", 1.0f }, { "place", 2 }, { "tone", 0.8f }, { "size", 0.9f }, { "decay", 8 } });
     return v;
 }
 } // namespace fxp
