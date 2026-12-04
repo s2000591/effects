@@ -6,8 +6,9 @@ Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.c
 |---|---|
 | **Kaiku** | 13 vaihdettavaa kaikualgoritmia |
 | **Viive** | 12 vaihdettavaa delay-algoritmia |
+| **Sadekone** | Intellijel Rainmaker -henkinen 16 hanan rytmiviive ja kampa-resonaattori (yksinkertaistettu) |
 
-Molemmissa on sama runko:
+Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritmeja on yksi):
 
 - **Algoritmi**: valitsin ja ◀ ▶ -napit. Vaihto häivyttää vanhan ulos ja uuden sisään (~40 ms). Jokainen algoritmi muistaa omat säätönsä, ja **Oletukset** palauttaa nykyisen algoritmin säätimet.
 - **Yleiset**:
@@ -88,11 +89,30 @@ Molemmissa on sama runko:
   - **R**: ketju kanavalta toiselle.
   - L/C/R-asentojen tarkkaa toimintaa ei ole julkisesti kuvattu, joten tämä on oma tulkinta.
 
+## Sadekone
+
+Rainmakerissa jokaista 16 hanaa säädetään erikseen (taso, panorointi, suodin, sävel). Sadekoneessa hanat säädetään **kaarilla**:
+kuvio antaa paikat, ja kaaret liu'uttavat arvoja ensimmäisestä hanasta viimeiseen. Satunnaisuus heittää jokaista hanaa, ja sama
+**Siemen** tuottaa aina saman sateen. DSP on kirjastossa (`kfx::Sadekone`, `kfx::Monikampa`, `kfx::rytmiKuvio`).
+
+- **Aika** = koko sateen pituus (viimeisen hanan viive, enintään 10 s). Tahdistettuna Jako, jonka oletus on 1/1 eli koko sade kestää tahdin.
+- **Hanat** 1–16 ja **Kuvio**: Tasainen, Kiihtyvä, Hidastuva, Swing, Fibonacci, 3-3-2, Satunnainen ja Pisarat.
+- **Tasokaari** (hiljenevä tai voimistuva), **Leveys** (hanat vuorotellen vasemmalle ja oikealle).
+- **Suodin** Ohi/LP/BP/HP jokaisella hanalla, **Taajuus**, **Reso** ja **Suodinkaari** (±3 oktaavia tummasta kirkkaaseen tai päinvastoin).
+- **Sävel**, **Sävelkaari** (viimeinen hana saa koko kaaren: arpeggio) ja **Rae** (rakeisen sävelsiirron pituus).
+- **Feedback** viimeisestä hanasta, **FB-sävy** (DJ-suodin) ja **FB-sävel** (jokainen kierros siirtyy: spiraali).
+- **Kampa**: Ohi, Rinnakkain (kuiva tulo kamman läpi märän rinnalle) tai Sarjassa (kampa ennen viivettä). **Kampa Hz**, **Kampa-FB**,
+  **Vaimennus**, **Kampahanat** 1–16, **Kampakuvio** (Tasainen, Fibonacci, Karplus = puhdas kieli), **Kampa-taso** ja **MIDI-sävel**
+  (kamman sävel tulee soitetusta sävelestä).
+- **Jäädytys** pitää sateen soimassa.
+
+Esimerkkiäänet: kirjaston `samples/sk01`–`sk04`.
+
 Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emulaatioita tai koodikopioita.
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat `Kaiku.vst3` ja `Viive.vst3`). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat `Kaiku.vst3`, `Viive.vst3` ja `Sadekone.vst3`). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 
@@ -107,7 +127,7 @@ Algoritmikerroksen testi (ei JUCEa: jokainen algoritmi oletuksilla ja satunnaisi
 g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./algo_test
 ```
 
-Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2 %, Huone 3 %, Parvikaiku 8,5 %.
+Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2 %, Huone 3 %, Parvikaiku 8,5 %, Sadekone 1 % (16 hanaa sävelsiirrolla ja kammalla ~10 %).
 
 ## Uuden algoritmin lisääminen
 
@@ -116,6 +136,10 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 3. Käyttöliittymä ja parametrit syntyvät listasta automaattisesti. Parametrien id:t (`<algoritmi>_<parametri>`) ovat pysyviä, joten vanhat projektit aukeavat ennallaan.
 
 ## Muutokset
+
+### 0.2.0 (4.12.2026)
+
+- Uusi plugin **Sadekone** (Rainmaker-henkinen). Yhden algoritmin pluginissa algoritmivalitsin on piilossa, ja pluginille voi antaa oman oletusjaon (`PluginInfo::divDefault`).
 
 ### 0.1.0 (1.12.2026)
 

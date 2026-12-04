@@ -3,6 +3,7 @@
 #include "../Source/Common/FxProcessor.h"
 #include "../Source/Kaiku/KaikuAlgos.h"
 #include "../Source/Viive/ViiveAlgos.h"
+#include "../Source/Sadekone/SadekoneAlgos.h"
 
 static void shoot (fxp::PluginInfo info, std::vector<int> algos, const juce::File& dir)
 {
@@ -30,5 +31,7 @@ int main (int argc, char** argv)
     shoot (std::move (k), { 0, 5, 7, 10 }, dir);
     fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.accent = 0xffe8893a;
     shoot (std::move (v), { 0, 2, 4, 10 }, dir);
+    fxp::PluginInfo s; s.name = "Sadekone"; s.defs = fxp::sadekoneAlgos(); s.syncDefault = true; s.divDefault = 13; s.accent = 0xff4fc3c8;
+    shoot (std::move (s), { 0 }, dir);
     return 0;
 }

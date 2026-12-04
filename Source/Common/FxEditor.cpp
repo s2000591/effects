@@ -191,7 +191,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     addAndMakeVisible (algoBox);
     prevBtn.onClick = [this] { step (-1); };
     nextBtn.onClick = [this] { step (1); };
-    resetBtn.setTooltip ("Palauta tämän algoritmin säätimet oletuksiin");
+    resetBtn.setTooltip (info.defs.size() > 1 ? "Palauta tämän algoritmin säätimet oletuksiin" : "Palauta säätimet oletuksiin");
     resetBtn.onClick = [this] { proc.resetAlgoToDefaults (proc.currentAlgo()); };
     addAndMakeVisible (prevBtn); addAndMakeVisible (nextBtn); addAndMakeVisible (resetBtn);
 
@@ -281,10 +281,16 @@ void FxEditor::resized()
     auto r = getLocalBounds().reduced (12, 0);
     auto head = r.removeFromTop (kHeader).withTrimmedBottom (8).withTrimmedTop (8);
     title.setBounds (head.removeFromLeft (190));
-    prevBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
-    algoBox.setBounds (head.removeFromLeft (230).reduced (4, 2));
-    nextBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
-    head.removeFromLeft (8);
+    // yhden algoritmin pluginissa (Sadekone) valitsinta ei näytetä
+    const bool many = proc.getInfo().defs.size() > 1;
+    prevBtn.setVisible (many); algoBox.setVisible (many); nextBtn.setVisible (many);
+    if (many)
+    {
+        prevBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
+        algoBox.setBounds (head.removeFromLeft (230).reduced (4, 2));
+        nextBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
+        head.removeFromLeft (8);
+    }
     resetBtn.setBounds (head.removeFromLeft (90).reduced (0, 2));
     divBox.setBounds (head.removeFromRight (90).reduced (2, 2));
     syncBtn.setBounds (head.removeFromRight (100));

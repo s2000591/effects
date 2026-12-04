@@ -1,4 +1,4 @@
-// Algoritmikerroksen testi ilman JUCEa: jokainen Kaiku- ja Viive-algoritmi oletusarvoilla ja satunnaisilla
+// Algoritmikerroksen testi ilman JUCEa: jokainen Kaiku-, Viive- ja Sadekone-algoritmi oletusarvoilla ja satunnaisilla
 // parametreilla, algoritmin vaihto kesken soiton, tahdistus, jäädytys ja suoritinkuorma.
 // g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./algo_test
 #include <chrono>
@@ -8,6 +8,7 @@
 #include "../Source/Common/FxEngine.h"
 #include "../Source/Kaiku/KaikuAlgos.h"
 #include "../Source/Viive/ViiveAlgos.h"
+#include "../Source/Sadekone/SadekoneAlgos.h"
 
 using namespace fxp;
 static int fails = 0;
@@ -129,6 +130,7 @@ int main()
 {
     runSet ("Kaiku", kaikuAlgos());
     runSet ("Viive", viiveAlgos());
+    runSet ("Sadekone", sadekoneAlgos());
     std::printf (fails ? "\n%d testiä epäonnistui\n" : "\nKaikki testit ok\n", fails);
     return fails ? 1 : 0;
 }

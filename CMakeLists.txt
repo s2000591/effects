@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Effects VERSION 0.1.0)
+project(Effects VERSION 0.2.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -54,6 +54,7 @@ endfunction()
 
 fx_plugin(Kaiku Kai1 Kaiku)
 fx_plugin(Viive Vii1 Viive)
+fx_plugin(Sadekone Sad1 Sadekone)
 
 if(FX_BUILD_TESTS)
     add_executable(AlgoTest tests/AlgoTest.cpp)

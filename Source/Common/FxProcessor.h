@@ -11,6 +11,7 @@ struct PluginInfo
     std::vector<AlgoDef> defs;
     bool predelay = false;       // Esiviive-nuppi (kaiut)
     bool syncDefault = false;
+    int divDefault = 9;          // divisions()-indeksi (9 = 1/4)
     float mixDefault = 0.3f;
     juce::uint32 accent = 0xff4fa3d9;
 };

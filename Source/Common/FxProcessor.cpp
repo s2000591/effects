@@ -55,7 +55,7 @@ AudioProcessorValueTreeState::ParameterLayout FxProcessor::makeLayout (const Plu
     L.add (std::make_unique<AudioParameterBool> (ParameterID { "sync", 1 }, "Tahdistus", info.syncDefault));
     StringArray divs;
     for (auto& d : divisions()) divs.add (d.first);
-    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "div", 1 }, "Jako", divs, 9));
+    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "div", 1 }, "Jako", divs, info.divDefault));
 
     for (auto& d : info.defs)
         for (auto& p : d.params)
