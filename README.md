@@ -151,9 +151,13 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 
 ## Muutokset
 
+### 0.2.1 (4.12.2026)
+
+- Sadekoneen **makro**: A/B-tilojen morffaus, tehdastilat tihku ja myrsky (`PluginInfo::macro`, `AlgoDef::macroA/B`).
+
 ### 0.2.0 (4.12.2026)
 
-- Uusi plugin **Sadekone** (Rainmaker-henkinen) ja sen **makro**: A/B-tilojen morffaus, tehdastilat tihku ja myrsky (`PluginInfo::macro`, `AlgoDef::macroA/B`). Yhden algoritmin pluginissa algoritmivalitsin on piilossa, ja pluginille voi antaa oman oletusjaon (`PluginInfo::divDefault`).
+- Uusi plugin **Sadekone** (Rainmaker-henkinen). Yhden algoritmin pluginissa algoritmivalitsin on piilossa, ja pluginille voi antaa oman oletusjaon (`PluginInfo::divDefault`).
 
 ### 0.1.0 (1.12.2026)
 
