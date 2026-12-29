@@ -46,6 +46,7 @@ public:
     virtual void process (float& l, float& r) = 0;           // palauttaa pelkän märän
     virtual void noteOn (int) {}
     virtual void noteOff (int) {}
+    virtual void position (double) {}
 };
 
 struct AlgoDef

@@ -157,21 +157,32 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
             if (mOn && lock.isLocked() && snapA[a][k] != snapB[a][k]) v[k] = morphValue (ps[k], snapA[a][k], snapB[a][k], macroS);
         }
     }
-    for (const auto meta : midi)
-    {
-        const auto m = meta.getMessage();
-        if (m.isNoteOn()) engine.noteOn (m.getNoteNumber());
-        else if (m.isNoteOff()) engine.noteOff (m.getNoteNumber());
-        else if (m.isAllNotesOff() || m.isAllSoundOff()) for (int k = 0; k < 128; ++k) engine.noteOff (k);
-    }
     double bpm = 120.0;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
+        {
             if (auto b = pos->getBpm()) bpm = *b;
+            if (auto ppq = pos->getPpqPosition()) if (pos->getIsPlaying()) engine.position (*ppq);
+        }
 
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
-    engine.process (L, R, n, bpm);
+    // Render up to each event so an attack never retunes samples earlier in the block.
+    int cursor = 0;
+    for (const auto meta : midi)
+    {
+        if (meta.numBytes > 3) continue;
+        const auto m = meta.getMessage();
+        if (! (m.isNoteOn() || m.isNoteOff() || m.isAllNotesOff() || m.isAllSoundOff())) continue;
+        const int offset = jlimit (cursor, n, meta.samplePosition);
+        if (offset > cursor) engine.process (L + cursor, R + cursor, offset - cursor, bpm);
+        cursor = offset;
+        if (m.isNoteOn()) engine.noteOn (m.getNoteNumber());
+        else if (m.isNoteOff()) engine.noteOff (m.getNoteNumber());
+        else for (int k = 0; k < 128; ++k) engine.noteOff (k);
+    }
+    if (cursor < n) engine.process (L + cursor, R + cursor, n - cursor, bpm);
+    midi.clear();
     safety.process (L, R, n);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear (ch, 0, n);
 }

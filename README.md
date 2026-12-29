@@ -4,6 +4,10 @@ Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.c
 
 | Plugin | Mitä |
 |---|---|
+| **Takaisku** | Kieli, Lasi, Solukko, Elinkaari ja Hengitys. Valitse myös muunnos ja sen sijainti. |
+| **Väri** (Vari.vst3) | Nauha, putki, muuntaja, konsoli, säröpedaalit ja aaltomuokkaus |
+| **Liike** | Ensemble, Juno-chorus, phaser, flanger, autowah, taajuussiirto, trancegate, kiertorata ja moodiresonaattori |
+| **Oudot** | Rakeet, sointukielet, venytys, hajoava silmukka, kuiskaaja, varjo, elämä, modeemi ja tulivuori |
 | **Kaiku** | 20 vaihdettavaa kaikualgoritmia |
 | **Viive** | 12 vaihdettavaa delay-algoritmia |
 | **Sadekone** | Intellijel Rainmaker -henkinen 16 hanan rytmiviive ja kampa-resonaattori (yksinkertaistettu) |
@@ -21,13 +25,23 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 - **Jäädytys**: häntä jää soimaan. Toimii algoritmeissa, jotka tukevat sitä; muissa nappi on himmeä.
 - **Tahdistus + Jako**: aika tulee isännän tempoista (1/64 … 2/1, trioli ja pisteellinen). Algoritmin oma Aika-nuppi ei silloin vaikuta.
 - **MIDI-sisääntulo**: Viritetty ja Sointuviive lisäävät soitetut sävelet valittujen sävelten päälle.
-- **Makro** (kaikissa kolmessa): iso nuppi liu'uttaa tallennetusta tilasta A tilaan B ne säätimet, joissa A ja B eroavat (◆).
+- **Makro** (kaikissa seitsemässä): iso nuppi liu'uttaa tallennetusta tilasta A tilaan B ne säätimet, joissa A ja B eroavat (◆).
   Jokaisella algoritmilla on omat tilansa. Kaiussa ja Viiveessä tehtaan A = oletukset ja B = sama algoritmi villinä
   (isompi, pidempi, feedback, modulaatio ja algoritmin omat erikoisuudet täysillä), ja makro on oletuksena pois päältä,
   joten nupit toimivat kuten ennen. Nupin kääntäminen laittaa makron päälle. Ks. Sadekoneen makro alla.
   Vanhat projektit aukeavat makro pois päältä.
 - **Turvaketju** (`kh::SafetyChain`) on aina viimeisenä: NaN-vahti, DC-esto ja limitteri −1 dBFS:ssä.
 - Tulo voi olla mono tai stereo, ja ulos tulee aina stereo.
+
+## Uudet efektit 0.5.0
+
+**Takaisku** tarvitsee ääntä sisään. Kokeile kuivaa rumpua tai lyhyttä syntikkaääntä. Valitse Lasi ja säädä Materiaalia. Vire seuraa viimeisintä MIDI-nuottia, kun MIDI on päällä. Ilman nuottia käytetään Vire-säädintä. Puhtaassa silmukassa pidä Kierto keskellä ja Palaute positiivisena. Käänteinen palaute vaihtaa resonanssien taajuuksia.
+
+Valitse Putki, Valokaari, Aaltojakso, Kuvavirhe, Rengas tai Vaihelukko. Kokeile samalla määrällä sijainteja Ennen, Silmukassa ja Jälkeen. Puhdas ohittaa muunnoksen. Solukossa ja Elinkaaressa Tahdistus kytkee liikkeen isännän tempoon. Jäädytys kierrättää 200 ms märästä äänestä. Kuvavirhe käsittelee 64 näytteen lohkoja, joten märkä haara viivästyy. Muunnokset ovat omia kokeiluja.
+
+**Väri, Liike ja Oudot** käyttävät kirjaston Efektiketju-taulukoita. Nuolet vaihtavat algoritmin ja säätimet vaihtuvat sen mukana. Osa malleista sekoittaa jo sisäisesti kuivaa ääntä. Niissä kannattaa aloittaa Mix täysillä ja käyttää Määrää. Rytmisten mallien Askel seuraa isäntää. Sointukielet ja Raepilvi käyttävät enintään kahdeksaa samanaikaista MIDI-nuottia. A/B tallentaa säätöjä, ei äänipuskureita.
+
+Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yhteinen prosessori ajoittaa MIDI-nuotit lohkon sisällä. Tarkista vanhat DAW-projektit kopiolla ennen asennuksen korvaamista.
 
 ## Kaiku
 
@@ -138,7 +152,7 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat `Kaiku.vst3`, `Viive.vst3` ja `Sadekone.vst3`). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki seitsemän VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 

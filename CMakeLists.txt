@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
-project(Effects VERSION 0.4.0)
+project(Effects VERSION 0.5.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+    add_compile_options(/utf-8 /bigobj)
+endif()
 # Staattinen MSVC-ajonaikainen kirjasto: Visual C++ -uudelleenjakelua ei tarvita
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
@@ -24,6 +27,10 @@ endif()
 
 # fx_plugin(<nimi> <koodi> <hakemisto>): yhteinen runko, algoritmit hakemistosta Source/<hakemisto>
 function(fx_plugin NAME CODE DIR)
+    set(categories Fx ${ARGN})
+    if(ARGC EQUAL 3)
+        set(categories Fx Reverb Delay)
+    endif()
     juce_add_plugin(${NAME}
         COMPANY_NAME "s2000591"
         PRODUCT_NAME "${NAME}"
@@ -35,7 +42,7 @@ function(fx_plugin NAME CODE DIR)
         COPY_PLUGIN_AFTER_BUILD FALSE
         PLUGIN_MANUFACTURER_CODE S2k5
         PLUGIN_CODE ${CODE}
-        VST3_CATEGORIES Fx Reverb Delay
+        VST3_CATEGORIES ${categories}
         FORMATS VST3)
     target_sources(${NAME} PRIVATE
         Source/${DIR}/Plugin.cpp
@@ -55,6 +62,11 @@ endfunction()
 fx_plugin(Kaiku Kai1 Kaiku)
 fx_plugin(Viive Vii1 Viive)
 fx_plugin(Sadekone Sad1 Sadekone)
+
+fx_plugin(Takaisku Tks1 Takaisku Filter)
+fx_plugin(Vari Var1 Vari Distortion)
+fx_plugin(Liike Lii1 Liike Modulation)
+fx_plugin(Oudot Oud1 Oudot Other)
 
 if(FX_BUILD_TESTS)
     add_executable(AlgoTest tests/AlgoTest.cpp)

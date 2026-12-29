@@ -1,3 +1,5 @@
+#include "../Source/Common/BankAlgos.h"
+#include "../Source/Takaisku/TakaiskuAlgos.h"
 // Algoritmikerroksen testi ilman JUCEa: jokainen Kaiku-, Viive- ja Sadekone-algoritmi oletusarvoilla ja satunnaisilla
 // parametreilla, algoritmin vaihto kesken soiton, tahdistus, jäädytys ja suoritinkuorma.
 // g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./algo_test
@@ -197,6 +199,10 @@ int main()
     runSet ("Kaiku", kaikuAlgos());
     runSet ("Viive", viiveAlgos());
     runSet ("Sadekone", sadekoneAlgos());
+    runSet ("Takaisku", takaiskuAlgos());
+    runSet ("Vari", bankAlgos(0));
+    runSet ("Liike", bankAlgos(1));
+    runSet ("Oudot", bankAlgos(2));
     std::printf (fails ? "\n%d testiä epäonnistui\n" : "\nKaikki testit ok\n", fails);
     return fails ? 1 : 0;
 }

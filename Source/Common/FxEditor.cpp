@@ -248,7 +248,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
         storeB.setTooltip ("Nykyiset nupit tilaksi B (makro oikealla)");
         recallA.setTooltip (String::fromUTF8 ("Tila A nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
         recallB.setTooltip (String::fromUTF8 ("Tila B nuppeihin muokattavaksi. Makro menee pois päältä, jotta kuulet nupit; muokkaa ja tallenna, sitten makro päälle"));
-        factoryBtn.setTooltip ("Tehtaan tilat takaisin. Kaiussa ja Viiveessä A = oletukset ja B = sama algoritmi villinä, Sadekoneessa A = tihku ja B = myrsky");
+        factoryBtn.setTooltip ("Palauta nykyisen algoritmin tehtaan A- ja B-asetukset");
         storeA.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), false); updateMacroMarks (true); };
         storeB.onClick = [this] { proc.storeSnapshot (proc.currentAlgo(), true); updateMacroMarks (true); };
         recallA.onClick = [this] { proc.recallSnapshot (proc.currentAlgo(), false); };

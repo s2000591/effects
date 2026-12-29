@@ -33,13 +33,14 @@ public:
         vals.assign (d.size(), {});
         applied.assign (d.size(), {});
         for (size_t i = 0; i < d.size(); ++i)
-            for (auto& p : d[i].params) vals[i].push_back (p.def);
+            { applied[i].reserve (d[i].params.size()); for (auto& p : d[i].params) vals[i].push_back (p.def); }
     }
     void prepare (double sampleRate)
     {
         fs = sampleRate;
         for (auto& a : algos) { a->prepare (fs); a->reset(); }
         for (auto& a : applied) a.clear();
+        lastLo = lastHi = -1;
         for (auto& p : pre) p.allocate ((int) (0.26 * fs) + 16);
         fadeStep = 1.0f / (float) (0.02 * fs);
         envAtt = (float) (1.0 - std::exp (-1.0 / (0.003 * fs)));
@@ -66,6 +67,7 @@ public:
     int current() const { return cur; }
     void noteOn (int n) { if (! algos.empty()) for (auto& a : algos) a->noteOn (n); }
     void noteOff (int n) { if (! algos.empty()) for (auto& a : algos) a->noteOff (n); }
+    void position (double ppq) { for (auto& a : algos) a->position (ppq); }
 
     // käsittelee n näytettä paikallaan; bpm isännältä
     void process (float* L, float* R, int n, double bpm)
