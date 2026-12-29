@@ -3,6 +3,7 @@
 // Algoritmikerroksen testi ilman JUCEa: jokainen Kaiku-, Viive- ja Sadekone-algoritmi oletusarvoilla ja satunnaisilla
 // parametreilla, algoritmin vaihto kesken soiton, tahdistus, jäädytys ja suoritinkuorma.
 // g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./algo_test
+#include <set>
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -195,6 +196,37 @@ int main()
                 check (idsOk && rng && nd >= 3 && f2 && pk < 4.0f, buf);
             }
         }
+    }
+    for(const auto& bank : {bankAlgos(0),bankAlgos(1),bankAlgos(2),takaiskuAlgos()}) {
+        std::set<std::string> ids;
+        bool valid=true;
+        for(const auto& d:bank){
+            const auto a=macroSnapshot(d,false), b=macroSnapshot(d,true);
+            valid &= a!=b;
+            for(size_t k=0;k<a.size();++k) {
+                auto& p=d.params[k];
+                valid &= b[k]>=p.min && b[k]<=p.max && ids.insert(d.id+"_"+p.id).second;
+            }
+        }
+        check(valid,bank.front().name+" ym. – A/B ja parametrien tunnukset");
+        FxEngine e;
+        e.init(bank);
+        for(double rate:{44100.,48000.,96000.}) {
+            e.prepare(rate);
+            Globals gl;
+            gl.mix=1;
+            for(size_t a=0;a<bank.size();++a) {
+                gl.algo=int(a);e.setGlobals(gl);e.noteOn(36+int(a));e.position(4.5);
+                for(int block=0;block<50;++block) {
+                    float l[197]{},r[197]{};
+                    l[0]=r[0]=.3f;
+                    if(block==12)e.noteOff(36+int(a));
+                    e.process(l,r,197,122.);
+                    for(int i=0;i<197;++i) valid &= std::isfinite(l[i]+r[i]);
+                }
+            }
+        }
+        check(valid,bank.front().name+" ym. – MIDI, 197 näytteen lohko ja näytetaajuuden vaihto");
     }
     runSet ("Kaiku", kaikuAlgos());
     runSet ("Viive", viiveAlgos());
