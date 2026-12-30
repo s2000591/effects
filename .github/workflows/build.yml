@@ -19,6 +19,19 @@ jobs:
       - name: Configure
         run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON
 
+      - name: Build Hiukkanen editor test
+        run: cmake --build build --config Release --target HiukkanenEditorTest --parallel
+
+      - name: Render Hiukkanen editor
+        shell: cmd
+        run: build\HiukkanenEditorTest_artefacts\Release\HiukkanenEditorTest.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hiukkanen-Views
+          path: Hiukkanen-*.png
+          if-no-files-found: error
+
       - name: Build
         run: cmake --build build --config Release --parallel
 
@@ -27,15 +40,6 @@ jobs:
 
       - name: Test Hiukkanen
         run: ./build/Release/HiukkanenTest.exe
-
-      - name: Render Hiukkanen editor
-        run: ./build/HiukkanenEditorTest_artefacts/Release/HiukkanenEditorTest.exe
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Hiukkanen-Views
-          path: Hiukkanen-*.png
-          if-no-files-found: error
 
       - name: Test Puristin
         run: ./build/Release/PuristinTest.exe

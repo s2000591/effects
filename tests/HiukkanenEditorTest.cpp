@@ -3,6 +3,7 @@
 #include <iostream>
 
 static bool save(juce::Component& editor, const juce::String& name) {
+    std::cerr<<"Render "<<name<<std::endl;
     auto picture=editor.createComponentSnapshot(editor.getLocalBounds());
     auto file=juce::File::getCurrentWorkingDirectory().getChildFile("Hiukkanen-"+name+".png");
     file.deleteFile();
@@ -11,21 +12,19 @@ static bool save(juce::Component& editor, const juce::String& name) {
 }
 
 int main() {
+    std::cerr<<"Initialise JUCE"<<std::endl;
     juce::ScopedJuceInitialiser_GUI gui;
     Processor processor;
     processor.setPlayConfigDetails(2,2,48000,800);
     processor.prepareToPlay(48000,800);
+    std::cerr<<"Opening editor, parameters: "<<processor.getParameters().size()<<std::endl;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
     if(!editor || processor.getParameters().size()!=46) return 1;
     auto& ui=static_cast<hiu::Editor&>(*editor);
-    juce::ComboBox *preset=nullptr, *view=nullptr;
-    for(auto* child:ui.getChildren()){
-        if(auto* box=dynamic_cast<juce::ComboBox*>(child)){
-            if(box->getItemText(0)=="Avaruuspöly") preset=box;
-            if(box->getItemText(0)=="Cloud" && box->getNumItems()==4) view=box;
-        }
-    }
-    if(!preset || !view) return 2;
+    auto* preset=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("factory"));
+    auto* view=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("view"));
+    if(!preset || !view){std::cerr<<"Missing menu"<<std::endl;return 2;}
+    std::cerr<<"Menus OK"<<std::endl;
     juce::AudioBuffer<float> in(2,800);
     juce::MidiBuffer midi;
     for(int tick=0;tick<1860;tick++){
@@ -41,7 +40,8 @@ int main() {
         }
         processor.processBlock(in,midi);
         ui.refreshDisplay();
-        if(tick==499 && (!ui.hasGrains() || !save(ui,"Cloud"))) return 3;
+        if(tick==499 && !ui.hasGrains()){std::cerr<<"No active grains"<<std::endl;return 3;}
+        if(tick==499 && !save(ui,"Cloud")) return 9;
         if(tick==549 && !save(ui,"Orbit")) return 4;
         if(tick==899 && !save(ui,"Spectrum")) return 5;
     }

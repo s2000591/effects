@@ -227,7 +227,7 @@ private:
                 int f=40*int(std::pow(8,j));
                 label(g,String(f),{x-41,y+h-j*h/3-8,40,16},muted);
             }
-            label(g,"OUTPUT   /   MONO SUM     ·     2048 FFT     ·     NEWEST AT RIGHT",
+            label(g,"OUTPUT   /   MONO SUM     |     2048 FFT     |     NEWEST AT RIGHT",
                   field.withTop(bounds.getBottom()),muted);
             return;
         }
@@ -247,7 +247,7 @@ private:
                     g.setColour(Colours::white); g.drawRect(thread,2);
                 }
             }
-            label(g,"32 STEPS    /    LAST 16 ROWS    ·    AFTER WEAR",field.withTop(bounds.getBottom()),muted);
+            label(g,"32 STEPS    /    LAST 16 ROWS    |    AFTER WEAR",field.withTop(bounds.getBottom()),muted);
             return;
         }
         bool orbit=mode==3;
@@ -303,6 +303,7 @@ public:
     Editor(AudioProcessor& processor,Tree& v,DisplayPort& source)
         :AudioProcessorEditor(processor),tree(v),port(source) {
         setLookAndFeel(&skin);
+        view.setComponentID("view"); patch.setComponentID("factory");
         addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave"},1);
         view.setSelectedId(1,dontSendNotification);
         addAndMakeVisible(fps); fps.addItemList({"15 fps","30 fps","60 fps"},1);
@@ -312,7 +313,7 @@ public:
         expand.onClick=[this]{focus=!focus;expand.setButtonText(focus?"Controls":"Expand");choose(selected);};
         addAndMakeVisible(patch);
         patch.setTextWhenNothingSelected("Load preset...");
-        patch.addItemList({"Avaruuspöly","Jäätynyt kuoro","Persialainen matto","Konehuone","Init"},1);
+        patch.addItemList({String::fromUTF8("Avaruuspöly"),String::fromUTF8("Jäätynyt kuoro"),"Persialainen matto","Konehuone","Init"},1);
         patch.onChange=[this]{factory(patch.getSelectedItemIndex());};
         button(freeze,1); menu(rule,5);
         int ids[]={0,2,3,4};
@@ -362,7 +363,7 @@ public:
         waveform(g);
         label(g,(value(1)>.5f?"FROZEN    ":"BUFFER    ")+String(frame.seconds,1)+" / 30 s",
               {32,field.getY()+3,240,20},tint(0),Justification::centredLeft);
-        label(g,String(frame.count)+" / 256 GRAINS     ·     "+String(frame.bpm,1)+" BPM",
+        label(g,String(frame.count)+ " / 256 GRAINS     |     "+String(frame.bpm,1)+" BPM",
               {w-286,field.getY()+3,250,20},soft,Justification::centredRight);
         drawField(g);
         if(focus)return;
@@ -377,7 +378,7 @@ public:
         String help=m==Cloud?String(value(base()+5),1)+" grains/s":
                     m==Attack?String("Trigger: input transients"):
                     String(std::max(1,int(std::round(value(base()+5)/4))))+" steps/beat";
-        label(g,help+"     ·     Drag in the buffer to move the selected head",
+        label(g,help+"     |     Drag in the buffer to move the selected head",
               {18,h-29,w-36,20},soft,Justification::centredLeft);
     }
     void mouseDown(const MouseEvent& e) override {
