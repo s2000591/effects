@@ -9,7 +9,7 @@ struct Def {const char* id;const char* label;float lo,hi,value;const char* unit;
 #if MIX_KIND == 0
 constexpr Def defs[]={
     {"threshold","Kynnys",-60,0,-18," dB"},{"ratio","Suhde",1,20,3," : 1"},
-    {"attack","Attack",.1f,100,12," ms"},{"release","Release",10,1500,140," ms"},
+    {"attack","Attack",.02f,100,12," ms"},{"release","Release",10,1500,140," ms"},
     {"knee","Pehmennys",0,24,6," dB"},{"hp","Tunnistus HP",0,400,0," Hz"},
     {"mix","Mix",0,100,100," %"},{"output","Ulos",-24,12,0," dB"}};
 #elif MIX_KIND == 1
@@ -23,17 +23,34 @@ constexpr int num=int(sizeof(defs)/sizeof(Def));
 static State::ParameterLayout makeParams(){
     State::ParameterLayout p;
     for(auto& d:defs){
-        NormalisableRange<float> range(d.lo,d.hi,d.hi==2?1.f:.1f);
+        NormalisableRange<float> range(d.lo,d.hi,d.hi==2?1.f:String(d.id)=="attack"?.01f:.1f);
         if(String(d.id)=="attack"||String(d.id)=="release")range.setSkewForCentre(d.value);
         p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,range,d.value));
     }
     if(kind==0)p.add(std::make_unique<AudioParameterBool>(ParameterID{"auto",1},"Auto Gain",true));
+    if(kind==0){
+        StringArray names;
+        for(auto& profile:profiles)names.add(profile.name);
+        p.add(std::make_unique<AudioParameterChoice>(ParameterID{"style",1},"Malli",names,0));
+    }
     return p;
 }
 struct Processor final:AudioProcessor {
     State state{*this,nullptr,"MixState",makeParams()};
     std::atomic<float>* raw[num]{};
     std::atomic<float>* automatic=nullptr;
+    std::atomic<float>* selected=nullptr;
+    int style()const{return selected?std::clamp(int(selected->load()),0,int(styleCount)-1):0;}
+    void selectStyle(int index){
+        if(!selected||index<0||index>=styleCount)return;
+        auto& m=profiles[index];
+        auto set=[this](const char* id,float x){
+            auto* param=state.getParameter(id);
+            param->beginChangeGesture();param->setValueNotifyingHost(param->convertTo0to1(x));param->endChangeGesture();
+        };
+        set("style",float(index));set("ratio",m.ratio);set("attack",m.attack);
+        set("release",m.release);set("knee",m.knee);
+    }
     Engine engine;
     scope::History plot;
     std::atomic<float> meter{0},comp{0},peak{-120};
@@ -41,6 +58,7 @@ struct Processor final:AudioProcessor {
     Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
         for(int i=0;i<num;i++)raw[i]=state.getRawParameterValue(defs[i].id);
+        if(kind==0)selected=state.getRawParameterValue("style");
         if(kind==0)automatic=state.getRawParameterValue("auto");
     }
     const String getName()const override{return JucePlugin_Name;}
@@ -57,7 +75,7 @@ struct Processor final:AudioProcessor {
         ScopedNoDenormals guard;
         Values v{};
         for(int i=0;i<num;i++)v[i]=raw[i]->load();
-        engine.configure(v,kind);
+        engine.configure(v,kind,style());
         bool autoGain=automatic&&automatic->load()>.5f,diff=delta.load();
         auto* l=buffer.getWritePointer(0);
         auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
@@ -98,11 +116,17 @@ struct Editor final:AudioProcessorEditor,private Timer {
     Slider knobs[num];
     std::unique_ptr<State::SliderAttachment> sliders[num];
     std::unique_ptr<State::ButtonAttachment> agc;
+    ComboBox styleMenu;
     int pitch=0;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor),graph(processor.plot){
-        setSize(kind==0?836:650,426);
+        setSize(kind==0?836:650,kind==0?474:426);
         addAndMakeVisible(graph);graph.setBounds(14,59,kind==0?598:622,209);
         if(kind==0){
+            int index=0;
+            for(auto& m:profiles)styleMenu.addItem(m.name,++index);
+            addAndMakeVisible(styleMenu);styleMenu.setBounds(15,426,205,34);
+            styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
+            styleMenu.onChange=[this]{p.selectStyle(styleMenu.getSelectedItemIndex());};
             addAndMakeVisible(autoButton);autoButton.setBounds(399,13,121,32);
             agc=std::make_unique<State::ButtonAttachment>(p.state,"auto",autoButton);
             addAndMakeVisible(diff);diff.setBounds(531,13,164,32);diff.onClick=[this]{p.delta=diff.getToggleState();};
@@ -125,6 +149,8 @@ struct Editor final:AudioProcessorEditor,private Timer {
     }
     ~Editor()override{p.delta=false;}
     void timerCallback()override{
+        if(kind==0&&styleMenu.getSelectedItemIndex()!=p.style()&&!styleMenu.isPopupActive())
+            styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
         graph.threshold=kind==0?p.raw[0]->load():kind==2?p.raw[1]->load():10.f;repaint();
     }
     void paint(Graphics& g)override{
@@ -132,6 +158,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
         g.drawText(p.getName().toUpperCase(),16,10,190,38,Justification::centredLeft);
         g.setFont(14.f);
         if(kind==0){
+            g.drawText(profiles[p.style()].hint,235,425,586,36,Justification::centredLeft);
             g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
             g.drawText("AG "+String(p.comp.load(),1)+" dB",697,12,116,34,Justification::centredRight);
             g.setColour(Colour(0xff10191e));g.fillRect(622,59,200,209);
@@ -143,12 +170,12 @@ struct Editor final:AudioProcessorEditor,private Timer {
             g.setColour(Colour(0xffbe87d6));g.drawVerticalLine(int(802+v[0]*160/60),90,250);
             Path path;
             for(int i=0;i<=160;i++){
-                float dbIn=(i-160)*.375f,y=250-i+compression(dbIn,v)/.375f;
+                float dbIn=(i-160)*.375f,y=250-i+compression(dbIn,v,p.style())/.375f;
                 if(i==0)path.startNewSubPath(642,y);else path.lineTo(float(642+i),y);
             }
             g.setColour(Colour(0xff73e6c6));g.strokePath(path,PathStrokeType(2.f));
             float input=std::clamp(p.peak.load(),-60.f,0.f);
-            g.setColour(Colour(0xffffac65));g.fillEllipse(798+input/.375f,86-(input-compression(input,v))/.375f,8,8);
+            g.setColour(Colour(0xffffac65));g.fillEllipse(798+input/.375f,86-(input-compression(input,v,p.style()))/.375f,8,8);
         }else if(kind==1){
             float corr=p.meter.load();
             g.drawText("Korrelaatio "+String(corr,2),191,11,166,35,Justification::centredLeft);

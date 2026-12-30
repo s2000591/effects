@@ -4,6 +4,25 @@
 
 ### Puristin ja Punnus
 
+Valitse Punnuksen alareunasta Puhdas tai jokin seitsemästä klassikkotulkinnasta.
+Mallin vaihto editorissa asettaa suhteen, alukkeen, palautuksen ja pehmennyksen.
+Kynnys, tunnistussuodin, Mix, Auto Gain ja Ulos säilyvät. Isännän automaatiossa
+Malli vaihtaa pelkän käyttäytymisen, jotta muut parametrit voi automatisoida erikseen.
+
+| Valinta | Esikuva | Mitä kuunnella |
+|---|---|---|
+| 76 / FET | 1176 | Nopea iskun hallinta, lyhyt palautus |
+| 76 / All Buttons | 1176 kaikkien suhdepainikkeiden yhdistelmällä | Tiukka suhde, epälineaarinen ajoitus ja vahva kyllästys |
+| 2A / Opto | LA-2A | Optinen muisti ja pitkittyvä palautuminen |
+| 160 / RMS | dbx 160 | RMS-tunnistus ja jyrkkä kynnys |
+| 4000 / Bus | SSL-bussikompressori | Hitaampi tartunta ja yhteinen stereovaimennus |
+| 33609 / Diodi | Neve 33609 | Diodisillan väritys ja kaksivaiheinen palautus |
+| 670 / Vari-Mu | Fairchild 670 | Tason mukaan kasvava suhde ja pitkä muisti |
+
+Kyse on omista käyttäytymismalleista. Ajoitukset ovat lähtökohtia ja niitä voi säätää
+esikuvien alueiden ulkopuolelle. Laitteita ei ole käytetty vertailumittauksissa.
+
+
 Puristin käsittelee neljää taajuusaluetta. Punnus on koko signaalin yhteinen kompressori.
 Sininen näyttää tulon huiput, minttu lähdön ja oranssi vaimennuksen samassa dB-asteikossa
 yläreunasta alaspäin. Puristimessa näytetään eniten vaimentava kaista ennen Mix- ja

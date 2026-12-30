@@ -14,6 +14,19 @@ int main(){
             check(l==-2*r);
         }
         check(std::abs(e.gr-15)<.01f);
+        float impulse[styleCount]{};
+        for(int i=0;i<styleCount;i++){
+            auto& m=profiles[i];
+            e.prepare(rate);e.configure({-18,m.ratio,m.attack,m.release,m.knee,0,100,0},0,i);
+            for(int t=0;t<int(rate);t++){
+                float l=t<rate*.02?.85f:0,r=-l;
+                e.process(l,r,0,false,false);
+                check(std::isfinite(l)&&r==-l&&std::isfinite(e.gr)&&e.gr>=0);
+                if(t==int(rate*.005))impulse[i]=e.gr;
+            }
+            std::cout<<m.name<<" 5 ms "<<impulse[i]<<std::endl;
+        }
+        check(impulse[fet]>impulse[opto]&&impulse[allIn]>impulse[fet]&&impulse[fet]>impulse[bus]);
         e.prepare(rate);e.configure({100,0,0,0},1);
         for(int i=0;i<rate;i++){float l=.35f,r=-l;e.process(l,r,1,false,false);check(l==.35f&&l==-r);}
         check(e.correlation<-.99f);
