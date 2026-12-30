@@ -65,7 +65,8 @@ fx_plugin(Sadekone Sad1 Sadekone)
 
 fx_plugin(Takaisku Tks1 Takaisku Filter)
 fx_plugin(Vari Var1 Vari Distortion)
-fx_plugin(Liike Lii1 Liike Modulation)
+# Ei nimeä Liike eikä koodia Lii1: ne ovat newstuffin Liike-pluginilla (sama VST3-tunniste)
+fx_plugin(Keinu Kei1 Keinu Modulation)
 fx_plugin(Oudot Oud1 Oudot Other)
 
 if(FX_BUILD_TESTS)

@@ -233,7 +233,7 @@ int main()
     runSet ("Sadekone", sadekoneAlgos());
     runSet ("Takaisku", takaiskuAlgos());
     runSet ("Vari", bankAlgos(0));
-    runSet ("Liike", bankAlgos(1));
+    runSet ("Keinu", bankAlgos(1));
     runSet ("Oudot", bankAlgos(2));
     std::printf (fails ? "\n%d testiä epäonnistui\n" : "\nKaikki testit ok\n", fails);
     return fails ? 1 : 0;

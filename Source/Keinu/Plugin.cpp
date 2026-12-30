@@ -5,7 +5,7 @@
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     fxp::PluginInfo info;
-    info.name = juce::String::fromUTF8("Liike");
+    info.name = juce::String::fromUTF8("Keinu");
     info.defs = fxp::bankAlgos(1);
     info.accent = 0xff50d4bc;
     info.macro = true;

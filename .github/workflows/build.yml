@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Liike','Oudot','Takaisku')) {
+          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku')) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
           Copy-Item README.md dist/

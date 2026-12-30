@@ -6,7 +6,7 @@ Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.c
 |---|---|
 | **Takaisku** | Kieli, Lasi, Solukko, Elinkaari ja Hengitys. Valitse myös muunnos ja sen sijainti. |
 | **Väri** (Vari.vst3) | Nauha, putki, muuntaja, konsoli, säröpedaalit ja aaltomuokkaus |
-| **Liike** | Ensemble, Juno-chorus, phaser, flanger, autowah, taajuussiirto, trancegate, kiertorata ja moodiresonaattori |
+| **Keinu** | Ensemble, Juno-chorus, phaser, flanger, autowah, taajuussiirto, trancegate, kiertorata ja moodiresonaattori |
 | **Oudot** | Rakeet, sointukielet, venytys, hajoava silmukka, kuiskaaja, varjo, elämä, modeemi ja tulivuori |
 | **Kaiku** | 20 vaihdettavaa kaikualgoritmia |
 | **Viive** | 12 vaihdettavaa delay-algoritmia |
@@ -39,7 +39,7 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 
 Valitse Putki, Valokaari, Aaltojakso, Kuvavirhe, Rengas tai Vaihelukko. Kokeile samalla määrällä sijainteja Ennen, Silmukassa ja Jälkeen. Puhdas ohittaa muunnoksen. Solukossa ja Elinkaaressa Tahdistus kytkee liikkeen isännän tempoon. Jäädytys kierrättää 200 ms märästä äänestä. Kuvavirhe käsittelee 64 näytteen lohkoja, joten märkä haara viivästyy. Muunnokset ovat omia kokeiluja.
 
-**Väri, Liike ja Oudot** käyttävät kirjaston Efektiketju-taulukoita. Nuolet vaihtavat algoritmin ja säätimet vaihtuvat sen mukana. Osa malleista sekoittaa jo sisäisesti kuivaa ääntä. Niissä kannattaa aloittaa Mix täysillä ja käyttää Määrää. Rytmisten mallien Askel seuraa isäntää. Sointukielet soi neljällä kielellä, Raepilvi käyttää sointutilassa enintään kuutta MIDI-nuottia. A/B tallentaa säätöjä, ei äänipuskureita.
+**Väri, Keinu ja Oudot** käyttävät kirjaston Efektiketju-taulukoita. Nuolet vaihtavat algoritmin ja säätimet vaihtuvat sen mukana. Osa malleista sekoittaa jo sisäisesti kuivaa ääntä. Niissä kannattaa aloittaa Mix täysillä ja käyttää Määrää. Rytmisten mallien Askel seuraa isäntää. Sointukielet soi neljällä kielellä, Raepilvi käyttää sointutilassa enintään kuutta MIDI-nuottia. A/B tallentaa säätöjä, ei äänipuskureita.
 
 Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yhteinen prosessori ajoittaa MIDI-nuotit lohkon sisällä. Tarkista vanhat DAW-projektit kopiolla ennen asennuksen korvaamista.
 
