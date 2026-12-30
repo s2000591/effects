@@ -31,6 +31,11 @@ int main(){
             double delta=10*std::log10(b/a);
             std::cout<<rate<<" model "<<model<<" RMS delta "<<delta<<" dB, gain "<<e.makeup<<std::endl;
             check(std::abs(delta)<.7&&e.makeup>.05f);
+            s.mix=0;
+            for(int i=0;i<rate/10;i++){
+                float l=.25f,r=-.13f;e.process(l,r,s);
+                if(i>rate/20)check(l==.25f&&r==-.13f);
+            }
         }
         e.prepare(rate);s.match=false;s.amount=0;
         for(int i=0;i<rate;i++){float l=.3f,r=0;e.process(l,r,s);check(l==.3f&&r==0);}

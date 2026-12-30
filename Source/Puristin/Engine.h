@@ -68,9 +68,10 @@ class Engine {
         float correction=s.match&&inEnergy>1.e-7f&&outEnergy>1.e-9f?
             std::clamp(10.f*std::log10(inEnergy/outEnergy),-6.f,6.f):0.f;
         makeup+=step(s.match?450.f:25.f)*(correction-makeup);
-        level=amp(s.output+makeup);
+        level=amp(s.output);
+        matchGain=amp(makeup);
     }
-    float outputGain=1;
+    float outputGain=1,matchGain=1;
 public:
     Listener listener;
     bool listening=false;
@@ -87,7 +88,9 @@ public:
     void start(){listener=Listener{};listening=true;maxima={};frame=0;framePower=framePeak=0;}
     void process(float& left,float& right,const Settings& s){
         float x[2]={left,right},y[2]{};
-        wet+=smooth*(s.mix*std::min(1.f,10*s.amount)-wet);
+        const float targetMix=s.mix*std::min(1.f,10*s.amount);
+        wet+=smooth*(targetMix-wet);
+        if(std::abs(wet-targetMix)<.00001f)wet=targetMix;
         drive+=smooth*(models[std::clamp(s.model,0,3)].drive*s.amount-drive);
         outputGain+=smooth*(level-outputGain);
         for(int i=0;i<4;i++)gain[i]+=smooth*(goal[i]-gain[i]);
@@ -104,7 +107,7 @@ public:
                 float a=band*gain[i];
                 v+=drive>.001f?std::tanh(a*drive)/drive:a;
             }
-            y[c]=x[c]+wet*(v-x[c]);
+            y[c]=v;
         }
         float power=.5f*(x[0]*x[0]+x[1]*x[1]);
         inEnergy+=energyRate*(power-inEnergy);
@@ -118,7 +121,10 @@ public:
             }
         }
         if(++tick==period){update(s);tick=0;}
-        left=y[0]*outputGain;right=y[1]*outputGain;
+        // Match only the processed branch. Even a recently learned boost
+        // must never leak into a dry A/B comparison.
+        left=(x[0]+wet*(y[0]*matchGain-x[0]))*outputGain;
+        right=(x[1]+wet*(y[1]*matchGain-x[1]))*outputGain;
     }
 };
 }
