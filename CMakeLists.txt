@@ -96,6 +96,11 @@ if(FX_BUILD_TESTS)
     add_executable(HiukkanenTest tests/HiukkanenTest.cpp)
     enable_testing()
     add_test(NAME HiukkanenDSP COMMAND HiukkanenTest)
+    juce_add_console_app(HiukkanenEditorTest PRODUCT_NAME "HiukkanenEditorTest")
+    target_sources(HiukkanenEditorTest PRIVATE tests/HiukkanenEditorTest.cpp)
+    target_compile_definitions(HiukkanenEditorTest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+    target_link_libraries(HiukkanenEditorTest PRIVATE juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
+    add_test(NAME HiukkanenUI COMMAND HiukkanenEditorTest)
 endif()
 juce_add_plugin(Puristin
     COMPANY_NAME "s2000591" PRODUCT_NAME "Puristin"

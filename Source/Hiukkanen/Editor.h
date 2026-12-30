@@ -169,10 +169,15 @@ class Editor final : public AudioProcessorEditor, private Timer {
         column=(column+1)%640;
     }
     void timerCallback() override {
-        if(!isShowing()) return;
+        if(isShowing()) refreshDisplay();
+    }
+public:
+    bool hasGrains() const { return frame.count>0; }
+    void refreshDisplay() {
         if(port.poll(frame)&&view.getSelectedId()==2) spectrum();
         sync(); repaint();
     }
+private:
     static void label(Graphics& g,String text,Rectangle<int> r,Colour c,int alignment=Justification::centred,float size=12.f) {
         g.setColour(c); g.setFont(size);
         g.drawText(text,r,alignment,true);

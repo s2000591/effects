@@ -1,0 +1,58 @@
+// Exercise the actual editor offscreen, with a deterministic input and no audio device.
+#include "../Source/Hiukkanen/Plugin.cpp"
+#include <iostream>
+
+static bool save(juce::Component& editor, const juce::String& name) {
+    auto picture=editor.createComponentSnapshot(editor.getLocalBounds());
+    auto file=juce::File::getCurrentWorkingDirectory().getChildFile("Hiukkanen-"+name+".png");
+    file.deleteFile();
+    juce::FileOutputStream stream(file);
+    return stream.openedOk() && juce::PNGImageFormat().writeImageToStream(picture,stream);
+}
+
+int main() {
+    juce::ScopedJuceInitialiser_GUI gui;
+    Processor processor;
+    processor.setPlayConfigDetails(2,2,48000,800);
+    processor.prepareToPlay(48000,800);
+    std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
+    if(!editor || processor.getParameters().size()!=46) return 1;
+    auto& ui=static_cast<hiu::Editor&>(*editor);
+    juce::ComboBox *preset=nullptr, *view=nullptr;
+    for(auto* child:ui.getChildren()){
+        if(auto* box=dynamic_cast<juce::ComboBox*>(child)){
+            if(box->getItemText(0)=="Avaruuspöly") preset=box;
+            if(box->getItemText(0)=="Cloud" && box->getNumItems()==4) view=box;
+        }
+    }
+    if(!preset || !view) return 2;
+    juce::AudioBuffer<float> in(2,800);
+    juce::MidiBuffer midi;
+    for(int tick=0;tick<1860;tick++){
+        if(tick==0 || tick==900)
+            preset->setSelectedId(tick==0?1:3,juce::sendNotificationSync);
+        if(tick==500) view->setSelectedId(3,juce::sendNotificationSync);
+        if(tick==550) view->setSelectedId(2,juce::sendNotificationSync);
+        for(int i=0;i<800;i++){
+            double t=(tick*800+i)/48000.;
+            float v=float((.3+.23*std::sin(t*3))*std::sin(juce::MathConstants<double>::twoPi*220*t+13*std::sin(t*70))
+                         +.18*std::sin(t*2764.6));
+            in.setSample(0,i,v); in.setSample(1,i,v);
+        }
+        processor.processBlock(in,midi);
+        ui.refreshDisplay();
+        if(tick==499 && (!ui.hasGrains() || !save(ui,"Cloud"))) return 3;
+        if(tick==549 && !save(ui,"Orbit")) return 4;
+        if(tick==899 && !save(ui,"Spectrum")) return 5;
+    }
+    if(!save(ui,"Weave")) return 6;
+    ui.setSize(940,680);
+    if(!save(ui,"Small")) return 7;
+    editor.reset();
+    processor.processBlock(in,midi);
+    editor.reset(processor.createEditor());
+    if(!editor) return 8;
+    editor.reset();
+    processor.releaseResources();
+    std::cout<<"Hiukkanen editor: 46 parameters, four views, resize and reopen OK\n";
+}

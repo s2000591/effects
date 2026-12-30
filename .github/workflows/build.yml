@@ -28,6 +28,15 @@ jobs:
       - name: Test Hiukkanen
         run: ./build/Release/HiukkanenTest.exe
 
+      - name: Render Hiukkanen editor
+        run: ./build/HiukkanenEditorTest_artefacts/Release/HiukkanenEditorTest.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hiukkanen-Views
+          path: Hiukkanen-*.png
+          if-no-files-found: error
+
       - name: Test Puristin
         run: ./build/Release/PuristinTest.exe
 
