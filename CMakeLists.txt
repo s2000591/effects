@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Effects VERSION 0.6.0)
+project(Effects VERSION 0.7.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,4 +96,17 @@ if(FX_BUILD_TESTS)
     add_executable(HiukkanenTest tests/HiukkanenTest.cpp)
     enable_testing()
     add_test(NAME HiukkanenDSP COMMAND HiukkanenTest)
+endif()
+juce_add_plugin(Puristin
+    COMPANY_NAME "s2000591" PRODUCT_NAME "Puristin"
+    PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE Pur7
+    IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE FORMATS VST3
+    VST3_CATEGORIES Fx Dynamics)
+target_sources(Puristin PRIVATE Source/Puristin/Plugin.cpp)
+target_compile_definitions(Puristin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(Puristin PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+if(FX_BUILD_TESTS)
+    add_executable(PuristinTest tests/PuristinTest.cpp)
+    enable_testing()
+    add_test(NAME PuristinDSP COMMAND PuristinTest)
 endif()

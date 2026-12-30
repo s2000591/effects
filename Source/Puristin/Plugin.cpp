@@ -1,0 +1,164 @@
+#include <juce_audio_utils/juce_audio_utils.h>
+#include "Engine.h"
+
+namespace puristin {
+using namespace juce;
+using State=AudioProcessorValueTreeState;
+const char* ids[]={"amount","punch","link","mix","output","low","body","hit","air"};
+const char* captions[]={"Puristus","Napakkuus","Liima","Mix","Ulos","Pohja","Runko","Isku","Ilma"};
+const StringArray modes{"Pehmeä","Napakka","Tehdas","Murska"};
+static State::ParameterLayout layout(){
+    State::ParameterLayout p;
+    p.add(std::make_unique<AudioParameterChoice>(ParameterID{"model",1},"Malli",modes,1));
+    p.add(std::make_unique<AudioParameterBool>(ParameterID{"match",1},"Auto Gain",true));
+    float defaults[]={40,55,25,100,0,-18,-21,-24,-27};
+    for(int i=0;i<9;i++)
+        p.add(std::make_unique<AudioParameterFloat>(ParameterID{ids[i],1},captions[i],
+            NormalisableRange<float>(i<4?0.f:i==4?-18.f:-54.f,i<4?100.f:i==4?12.f:0.f,.1f),defaults[i]));
+    return p;
+}
+struct Processor final:AudioProcessor {
+    State state{*this,nullptr,"Puristin",layout()};
+    std::atomic<float>* raw[9]{};
+    std::atomic<float>* model=state.getRawParameterValue("model");
+    std::atomic<float>* match=state.getRawParameterValue("match");
+    Engine engine;
+    std::atomic<int> command{0},progress{-1};
+    std::atomic<float> meters[4]{},comp{0},suggested[8]{},peak{0};
+    Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
+                                              .withOutput("Out",AudioChannelSet::stereo(),true)){
+        for(int i=0;i<9;i++)raw[i]=state.getRawParameterValue(ids[i]);
+        for(auto& m:meters)m.store(0);
+    }
+    const String getName()const override{return "Puristin";}
+    bool isBusesLayoutSupported(const BusesLayout& b)const override{
+        auto set=b.getMainOutputChannelSet();
+        return set==b.getMainInputChannelSet()&&(set==AudioChannelSet::stereo()||set==AudioChannelSet::mono());
+    }
+    void prepareToPlay(double rate,int)override{engine.prepare(rate);progress=-1;command=0;}
+    void releaseResources()override{}
+    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{
+        ScopedNoDenormals guard;
+        int action=command.exchange(0);
+        if(action==1){engine.start();progress=0;}
+        if(action==2){engine.listening=false;progress=-1;}
+        Settings s;
+        s.model=int(model->load());s.match=match->load()>.5f;
+        s.amount=raw[0]->load()*.01f;s.punch=raw[1]->load()*.01f;
+        s.link=raw[2]->load()*.01f;s.mix=raw[3]->load()*.01f;s.output=raw[4]->load();
+        for(int i=0;i<4;i++)s.threshold[i]=raw[i+5]->load();
+        auto* l=buffer.getWritePointer(0);
+        auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
+        bool measuring=engine.listening;
+        float maxLevel=0;
+        for(int i=0;i<buffer.getNumSamples();i++){
+            engine.process(l[i],r[i],s);
+            maxLevel=std::max({maxLevel,std::abs(l[i]),std::abs(r[i])});
+        }
+        peak=std::max(peak.load()*float(std::exp(-buffer.getNumSamples()/getSampleRate()*2)),maxLevel);
+        for(int i=0;i<4;i++)meters[i]=engine.reduction[i];
+        comp=engine.makeup;
+        if(measuring){
+            if(!engine.listening){
+                const auto& v=engine.listener.proposal;
+                suggested[0]=float(v.model);suggested[1]=100*v.amount;
+                suggested[2]=100*v.punch;suggested[3]=100*v.link;
+                for(int i=0;i<4;i++)suggested[4+i]=v.threshold[i];
+            }
+            progress=engine.listener.count;
+        }
+    }
+    void apply(){
+        if(progress.load()!=800)return;
+        for(int i=0;i<8;i++){
+            auto* p=state.getParameter(i==0?"model":ids[i<=3?i-1:i+1]);
+            p->beginChangeGesture();p->setValueNotifyingHost(p->convertTo0to1(suggested[i].load()));p->endChangeGesture();
+        }
+        progress=-1;
+    }
+    bool hasEditor()const override{return true;}
+    AudioProcessorEditor* createEditor()override;
+    bool acceptsMidi()const override{return false;}
+    bool producesMidi()const override{return false;}
+    double getTailLengthSeconds()const override{return 0;}
+    int getNumPrograms()override{return 1;}
+    int getCurrentProgram()override{return 0;}
+    void setCurrentProgram(int)override{}
+    const String getProgramName(int)override{return {};}
+    void changeProgramName(int,const String&)override{}
+    void getStateInformation(MemoryBlock& dest)override{
+        if(auto xml=state.copyState().createXml())copyXmlToBinary(*xml,dest);
+    }
+    void setStateInformation(const void* data,int n)override{
+        if(auto xml=getXmlFromBinary(data,n);xml&&xml->hasTagName("Puristin")){
+            state.replaceState(ValueTree::fromXml(*xml));command=2;
+        }
+    }
+};
+struct Editor final:AudioProcessorEditor,private Timer {
+    Processor& p;
+    ComboBox model;
+    ToggleButton match{"Auto Gain"};
+    TextButton learn{"Kuuntele"},apply{"Ota käyttöön"};
+    Slider knobs[9];
+    std::unique_ptr<State::SliderAttachment> sliders[9];
+    std::unique_ptr<State::ComboBoxAttachment> selector;
+    std::unique_ptr<State::ButtonAttachment> agc;
+    Editor(Processor& processor):AudioProcessorEditor(processor),p(processor){
+        setSize(650,386);
+        addAndMakeVisible(model);model.addItemList(modes,1);model.setBounds(235,14,146,32);
+        selector=std::make_unique<State::ComboBoxAttachment>(p.state,"model",model);
+        addAndMakeVisible(match);match.setBounds(401,14,112,32);
+        agc=std::make_unique<State::ButtonAttachment>(p.state,"match",match);
+        for(int i=0;i<9;i++){
+            auto& k=knobs[i];addAndMakeVisible(k);
+            k.setSliderStyle(i<5?Slider::RotaryHorizontalVerticalDrag:Slider::LinearHorizontal);
+            k.setColour(Slider::rotarySliderFillColourId,Colour(0xffe6af6b));
+            k.setTextBoxStyle(Slider::TextBoxBelow,false,90,21);
+            k.setTextValueSuffix(i<4?" %":" dB");
+            if(i<5)k.setBounds(14+125*i,209,122,103);
+            else k.setBounds(17+155*(i-5),128,147,48);
+            sliders[i]=std::make_unique<State::SliderAttachment>(p.state,ids[i],k);
+        }
+        addAndMakeVisible(learn);addAndMakeVisible(apply);
+        learn.setBounds(14,337,106,34);apply.setBounds(501,337,135,34);
+        learn.onClick=[this]{p.command=p.progress>=0&&p.progress<800?2:1;};
+        apply.onClick=[this]{p.apply();};
+        timerCallback();startTimerHz(24);
+    }
+    void timerCallback()override{
+        auto n=p.progress.load();
+        learn.setButtonText(n>=0&&n<800?"Keskeytä":"Kuuntele");
+        apply.setEnabled(n==800);repaint();
+    }
+    void paint(Graphics& g)override{
+        g.fillAll(Colour(0xff202627));
+        g.setColour(Colour(0xffeee6ce));g.setFont(24.f);
+        g.drawText("P U R I S T I N",20,10,212,37,Justification::centredLeft);
+        g.setFont(15.f);
+        g.setColour(p.peak>1.f?Colours::salmon:Colour(0xff93d1ba));
+        g.drawText(p.peak>1.f?String("YLI 0 dB"):String(p.comp.load(),1)+" dB",515,12,110,34,Justification::centredRight);
+        g.setColour(Colour(0xff121918));g.fillRoundedRectangle(14,59,622,122,6.f);
+        for(int i=0;i<4;i++){
+            int x=24+155*i;
+            float gr=p.meters[i].load();
+            g.setColour(Colour(0xffc7dad1));
+            g.drawText(String(captions[i+5])+"   "+String(-gr,1)+" dB",x,69,132,22,Justification::centred);
+            g.setColour(Colour(0xff32403d));g.fillRect(x,99,132,10);
+            g.setColour(gr>=0?Colour(0xffe6af6b):Colour(0xff91d8bf));
+            g.fillRect(x,99,std::min(132,int(std::abs(gr)*11)),10);
+            g.setFont(12.f);g.setColour(Colour(0xff9aaea8));
+            g.drawText("Kynnys",x,113,132,16,Justification::centred);g.setFont(15.f);
+        }
+        g.setColour(Colour(0xffeee6ce));
+        for(int i=0;i<5;i++)g.drawText(captions[i],14+i*125,189,122,22,Justification::centred);
+        int n=p.progress.load();
+        String info="Soita rumpulenkkiä ja paina Kuuntele.";
+        if(n>=0&&n<800)info="Kuuntelu   "+String(n*.01,1)+" / 8 s    •    tauot ohitetaan";
+        if(n==800)info=modes[int(p.suggested[0].load())]+"   /   Puristus "+String(roundToInt(p.suggested[1].load()))+" %   /   Napakkuus "+String(roundToInt(p.suggested[2].load()))+" %";
+        g.drawText(info,126,337,369,34,Justification::centred);
+    }
+};
+AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
+}
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter(){return new puristin::Processor();}

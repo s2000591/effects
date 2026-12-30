@@ -1,4 +1,26 @@
 # Effects
+## Puristin 0.7.0
+
+Nelikaistainen VST3 rumpubussille, mono tai stereo. Kokeile tavallisen kompressorin jälkeen.
+Jätä huippuihin tilaa. Auto Gain sovittaa keskimääräistä sähköistä tehoa
+(RMS, enintään ±6 dB), ei mittaa LUFS-arvoa eikä rajoita huippuja.
+Ulos on erillinen käsisäätö. Punainen varoitus kertoo 0 dBFS:n ylityksestä.
+
+1. Kierrätä edustavaa rumpuosuutta ja paina Kuuntele. Ääntä ei tallenneta.
+2. Kahdeksan aktiivisen sekunnin jälkeen paina Ota käyttöön, jos ehdotus sopii.
+   Kuuntelu käyttää kaistojen 10 ms huippujen 90. prosenttipistettä ja koko
+   signaalin huipun suhdetta RMS-tasoon. Se ehdottaa Pehmeää tasaiselle tai
+   Napakkaa iskevälle materiaalille sekä neljää kynnystä, puristusta, napakkuutta
+   ja liimaa. Mix, Auto Gain ja Ulos säilyvät. Keskeytä hylkää kuuntelun.
+3. Lisää Napakkuutta päästääksesi iskun alun läpi. Liima yhdistää
+   kaistojen vaimennusta voimakkaimman mukaan. Mix sekoittaa käsittelyä.
+   Oranssi näyttää vaimennuksen, vihreä noston. Jakotaajuudet ovat noin
+   100, 500 ja 5000 Hz. Loivat suotimet summautuvat ykkösvahvistuksella kuivaan.
+4. Pehmeä (1,7:1) tasaa rauhallisesti, Napakka (3:1) toimii yleismallina.
+   Tehdas (5:1) säröttää kaistoja pehmeästi. Murska (9:1) nostaa myös
+   hiljaisempia häntiä. Nämä ovat omia toimintamalleja. Kokeile viimeisiä
+   kahta käsin pienellä Mix-arvolla. Vertaa tasoja vasta muutaman sekunnin kuluttua.
+
 
 ## Hiukkanen 0.6 – stereona toimiva VST3-efekti
 

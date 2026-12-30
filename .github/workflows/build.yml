@@ -28,11 +28,14 @@ jobs:
       - name: Test Hiukkanen
         run: ./build/Release/HiukkanenTest.exe
 
+      - name: Test Puristin
+        run: ./build/Release/PuristinTest.exe
+
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku','Hiukkanen')) {
+          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku','Hiukkanen','Puristin')) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
           Copy-Item README.md dist/
