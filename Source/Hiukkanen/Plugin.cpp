@@ -1,5 +1,6 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
+#include "Editor.h"
 
 class Processor final : public juce::AudioProcessor {
     using Layout=juce::AudioProcessorValueTreeState::ParameterLayout;
@@ -56,6 +57,7 @@ class Processor final : public juce::AudioProcessor {
     juce::AudioProcessorValueTreeState state{*this,nullptr,"Parameters",layout()};
     std::array<std::atomic<float>*,46> values{};
     hiu::Engine engine;
+    hiu::DisplayPort screen;
 public:
     Processor(): AudioProcessor(BusesProperties().withInput("In",juce::AudioChannelSet::stereo(),true)
             .withOutput("Out",juce::AudioChannelSet::stereo(),true)) {
@@ -72,7 +74,7 @@ public:
     const juce::String getProgramName(int) override {return "Init";}
     void changeProgramName(int,const juce::String&) override {}
     bool hasEditor() const override {return true;}
-    juce::AudioProcessorEditor* createEditor() override {return new juce::GenericAudioProcessorEditor(*this);}
+    juce::AudioProcessorEditor* createEditor() override {return new hiu::Editor(*this,state,screen);}
     void getStateInformation(juce::MemoryBlock& b) override {
         if(auto xml=state.copyState().createXml()) copyXmlToBinary(*xml,b);
     }
@@ -158,6 +160,7 @@ public:
             if(m.isAllNotesOff() || m.isAllSoundOff()) engine.silence();
         }
         render(audio.getNumSamples());
+        screen.publish(engine);
         midi.clear();
     }
 };

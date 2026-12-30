@@ -1,4 +1,5 @@
 #pragma once
+#include "Display.h"
 #include <array>
 #include <vector>
 #include <cmath>
@@ -36,6 +37,11 @@ class Engine {
     float fast=0, slow=0, wet=0;
     int cooldown=0;
     Frame last{};
+    std::array<float,1200> peaks{};
+    std::array<float,2048> output{};
+    std::array<std::array<uint32_t,16>,4> fabric{};
+    unsigned peakIndex=0, cursor=0;
+    double bucket=0;
     float random() { seed=1664525u*seed+1013904223u; return (seed>>8)/16777216.f; }
 
     void burst(int i, int note, float vel, bool backwards) {
@@ -61,6 +67,8 @@ class Engine {
         unsigned n=steps[i]++;
         if(h.mode==Cells || h.mode==Weave) {
             unsigned x=n%32;
+            auto& line=fabric[i][(n/32)%16];
+            if(!x) line=0;
             if(!x) {
                 uint32_t a=rows[i], b=0;
                 for(unsigned j=0;j<32;j++) {
@@ -72,6 +80,7 @@ class Engine {
             if(h.mode==Weave) x=std::min(x,31-x);
             bool edge=h.mode==Weave && (x==0 || x==15);
             if((!edge && !(rows[i]&(1u<<x))) || random()<p.wear) return;
+            line |= 1u<<(n%32);
         }
         bool rev=random()<h.reverse;
         if(!h.midi) return burst(i,-1,1,rev);
@@ -82,6 +91,29 @@ class Engine {
     }
 public:
     Params p;
+    void capture(Display& d) const noexcept {
+        d.count=0;
+        d.seconds=float(valid/rate);
+        d.sampleRate=float(rate);
+        d.bpm=p.bpm;
+        d.steps=steps;
+        for(int i=0;i<4;i++) for(unsigned j=0;j<16;j++)
+            d.fabric[i][15-j]=fabric[i][(((steps[i]-1u)/32)-j)%16];
+        for(unsigned j=0;j<peaks.size();j++)
+            d.peaks[j]=peaks[(peakIndex+1+j)%peaks.size()];
+        for(unsigned j=0;j<output.size();j++)
+            d.output[j]=output[(cursor+j)%output.size()];
+        for(const auto& g:pool) {
+            if(!g.left || !p.h[g.head].enabled) continue;
+            const auto l=g.l*g.l, r=g.r*g.r;
+            const float t=float(g.left)/g.length, w=4*t*(1-t);
+            double distance=write-g.pos;
+            if(distance<0) distance+=buf.size();
+            d.dots[d.count++]={(r-l)/std::max(l+r,1.e-20f),float(g.step),
+                1-t,float(g.length/rate),w*w*p.h[g.head].gain*std::sqrt(.5f*(r+l)),
+                float(distance/rate),g.head};
+        }
+    }
     void prepare(double sr) {
         *this=Engine{};
         rate=sr; buf.resize(size_t(sr*30)+8);
@@ -95,6 +127,13 @@ public:
     Frame tick(Frame in) {
         if(!p.freeze) {
             buf[write]={in.l+p.feedback*last.l,in.r+p.feedback*last.r};
+            peaks[peakIndex]=std::max({peaks[peakIndex],std::abs(buf[write].l),std::abs(buf[write].r)});
+            bucket+=40;
+            if(bucket>=rate) {
+                bucket-=rate;
+                peakIndex=(peakIndex+1)%peaks.size();
+                peaks[peakIndex]=0;
+            }
             if(++write==int(buf.size())) write=0;
             valid=std::min(valid+1,int(buf.size()));
         }
@@ -127,7 +166,10 @@ public:
         }
         last={std::tanh(sum.l),std::tanh(sum.r)};
         wet+=float(180/rate)*(p.mix-wet);
-        return {in.l+wet*(last.l-in.l), in.r+wet*(last.r-in.r)};
+        Frame out{in.l+wet*(last.l-in.l), in.r+wet*(last.r-in.r)};
+        output[cursor]=.5f*(out.l+out.r);
+        cursor=(cursor+1)%output.size();
+        return out;
     }
 };
 }

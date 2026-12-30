@@ -91,7 +91,7 @@ juce_add_plugin(Hiukkanen
     VST3_CATEGORIES Fx Delay)
 target_sources(Hiukkanen PRIVATE Source/Hiukkanen/Plugin.cpp)
 target_compile_definitions(Hiukkanen PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(Hiukkanen PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
+target_link_libraries(Hiukkanen PRIVATE juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
 if(FX_BUILD_TESTS)
     add_executable(HiukkanenTest tests/HiukkanenTest.cpp)
     enable_testing()

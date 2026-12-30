@@ -1,0 +1,399 @@
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
+#include "Engine.h"
+
+namespace hiu {
+using namespace juce;
+using Tree = AudioProcessorValueTreeState;
+inline Colour ink(unsigned rgb) { return Colour(0xff000000u|rgb); }
+inline Colour tint(int i) {
+    constexpr unsigned swatches[]={0x70e2cc,0xf5af69,0x88acff,0xe29deb};
+    return ink(swatches[i]);
+}
+inline String id(int n) { return "p"+String(n); }
+
+struct Skin : LookAndFeel_V4 {
+    Skin(){
+        setColour(TextButton::buttonColourId,ink(0x243137));
+        setColour(TextButton::buttonOnColourId,ink(0x285b56));
+        setColour(TextButton::textColourOffId,ink(0xd0dadd));
+        setColour(TextButton::textColourOnId,ink(0xe0fff8));
+        setColour(ComboBox::backgroundColourId,ink(0x1b262d));
+        setColour(ComboBox::outlineColourId,ink(0x3c5057));
+        setColour(PopupMenu::backgroundColourId,ink(0x1b262d));
+        setColour(Slider::textBoxOutlineColourId,Colours::transparentBlack);
+    }
+    void drawRotarySlider(Graphics& g,int x,int y,int w,int h,float pos,
+                          float start,float end,Slider& slider) override {
+        const float cx=x+w*.5f,cy=y+h*.5f,r=.5f*std::min(w,h)-3;
+        const float a=start+pos*(end-start);
+        auto accent=slider.findColour(Slider::rotarySliderFillColourId);
+        auto arc=[&](float stop,Colour colour) {
+            Path path;
+            path.addCentredArc(cx,cy,r,r,0,start,stop,true);
+            g.setColour(colour);
+            g.strokePath(path,PathStrokeType(2.5f,PathStrokeType::curved,PathStrokeType::rounded));
+        };
+        arc(end,ink(0x39464d)); arc(a,accent);
+        float b=r-4;
+        g.setColour(ink(0x080e11)); g.fillEllipse(cx-b,cy-b+2,2*b,2*b);
+        g.setGradientFill(ColourGradient(ink(0x536069),cx-b,cy-b,ink(0x1b2329),cx+b,cy+b,false));
+        g.fillEllipse(cx-b,cy-b,2*b,2*b);
+        g.setColour(ink(0xf1ffff));
+        g.drawLine(cx+std::sin(a)*b*.48f,cy-std::cos(a)*b*.48f,
+                   cx+std::sin(a)*(b-2),cy-std::cos(a)*(b-2),2);
+    }
+};
+
+class Editor final : public AudioProcessorEditor, private Timer {
+    Tree& tree;
+    DisplayPort& port;
+    Display frame;
+    Skin skin;
+    int selected=0, drag=-1;
+    bool focus=false;
+    Rectangle<int> buffer,field;
+    std::array<TextButton,4> tabs;
+    TextButton freeze{"FREEZE"}, expand{"Expand"};
+    ComboBox view,fps,rule,patch;
+    struct Channel {
+        TextButton power{"On"},midi{"MIDI chord"};
+        ComboBox mode;
+        std::array<Slider,7> knobs;
+    };
+    std::array<Channel,4> channels;
+    std::array<Slider,4> common;
+    std::vector<std::unique_ptr<Tree::SliderAttachment>> sliders;
+    std::vector<std::unique_ptr<Tree::ButtonAttachment>> buttons;
+    std::vector<std::unique_ptr<Tree::ComboBoxAttachment>> menus;
+    dsp::FFT fft{11};
+    dsp::WindowingFunction<float> window{2048,dsp::WindowingFunction<float>::hann};
+    std::array<float,4096> bins{};
+    Image waterfall{Image::RGB,640,192,true};
+    int column=0;
+    float value(int n) const { return tree.getRawParameterValue(id(n))->load(); }
+    int base() const { return 6+selected*10; }
+    void action(int n,float v) {
+        auto* p=tree.getParameter(id(n));
+        p->beginChangeGesture();
+        p->setValueNotifyingHost(p->convertTo0to1(v));
+        p->endChangeGesture();
+    }
+    void button(TextButton& b,int n) {
+        addAndMakeVisible(b); b.setClickingTogglesState(true);
+        buttons.push_back(std::make_unique<Tree::ButtonAttachment>(tree,id(n),b));
+    }
+    void menu(ComboBox& b,int n) {
+        addAndMakeVisible(b);
+        b.addItemList(tree.getParameter(id(n))->getAllValueStrings(),1);
+        menus.push_back(std::make_unique<Tree::ComboBoxAttachment>(tree,id(n),b));
+    }
+    void knob(Slider& s,int n,Colour colour,const String& unit) {
+        addAndMakeVisible(s);
+        s.setName(tree.getParameter(id(n))->getName(64));
+        s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+        s.setTextBoxStyle(Slider::TextBoxBelow,false,78,19);
+        s.setColour(Slider::rotarySliderFillColourId,colour);
+        s.setColour(Slider::textBoxTextColourId,colour);
+        sliders.push_back(std::make_unique<Tree::SliderAttachment>(tree,id(n),s));
+        s.setNumDecimalPlacesToDisplay(2);
+        s.setTextValueSuffix(unit);
+    }
+    void sync() {
+        for(int i=0;i<4;i++){
+            int n=6+i*10;
+            tabs[i].setButtonText(String::charToString(juce_wchar('A'+i))+"    "+
+                tree.getParameter(id(n+2))->getCurrentValueAsText()+
+                (value(n)>.5f?"    "+String(value(n+6),1)+" st":"    OFF"));
+            tabs[i].setColour(TextButton::buttonColourId,i==selected?tint(i).darker(.8f):ink(0x1d282e));
+            tabs[i].setColour(TextButton::textColourOffId,i==selected?Colours::white:tint(i));
+        }
+    }
+    void choose(int i) {
+        selected=i;
+        for(int j=0;j<4;j++){
+            auto& c=channels[j];
+            bool show=j==i&&!focus;
+            c.power.setVisible(show); c.midi.setVisible(show); c.mode.setVisible(show);
+            for(auto& k:c.knobs) k.setVisible(show);
+            tabs[j].setVisible(!focus);
+        }
+        for(auto& k:common) k.setVisible(!focus);
+        rule.setVisible(!focus);
+        sync(); resized(); repaint();
+    }
+    void factory(int index) {
+        if(index<0) return;
+        // age, length, density, tuning, reverse probability, spread, gain
+        static constexpr float bank[][4][7]={
+          {{2.5f,340,50,0,.1f,.75f,.40f},{7,260,32,12,.24f,.85f,.28f},
+           {14,480,22,-12,.3f,.55f,.26f},{20,190,20,7,.6f,.9f,.2f}},
+          {{.8f,590,34,0,.06f,.4f,.35f},{1,540,24,7,.3f,.65f,.26f},
+           {1.5f,490,24,12,.45f,.95f,.2f},{2,520,19,-12,.28f,.58f,.24f}},
+          {{3,270,54,0,.1f,.86f,.45f},{6,250,40,7,.15f,.6f,.4f},
+           {10,230,30,-5,.5f,.75f,.36f},{14,310,48,12,.66f,1,.3f}},
+          {{1,93,64,-12,0,.6f,.5f},{.4f,130,44,0,.2f,.85f,.5f},
+           {2,211,52,5,.5f,.4f,.45f},{3,80,40,19,.9f,1,.4f}}
+        };
+        constexpr int modes[][4]={{0,0,0,4},{0,0,0,0},{4,3,4,4},{1,2,1,3}};
+        if(index==4) {
+            for(int j=0;j<46;j++){
+                auto* p=tree.getParameter(id(j));
+                action(j,p->convertFrom0to1(p->getDefaultValue()));
+            }
+        } else {
+            for(int i=0;i<4;i++){
+                int n=6+10*i;
+                action(n,i<3||index!=0); action(n+1,0); action(n+2,float(modes[index][i]));
+                for(int j=0;j<7;j++) action(n+3+j,bank[index][i][j]);
+            }
+            action(0,.65f); action(2,.18f); action(4,index==2?.15f:0.f); action(5,1);
+        }
+        view.setSelectedId(index==2?4:1,dontSendNotification);
+        patch.setSelectedId(0,dontSendNotification);
+        choose(0);
+    }
+    void spectrum() {
+        bins.fill(0);
+        std::copy(frame.output.begin(),frame.output.end(),bins.begin());
+        window.multiplyWithWindowingTable(bins.data(),2048);
+        fft.performFrequencyOnlyForwardTransform(bins.data(),true);
+        for(int y=0;y<192;y++){
+            float freq=40.f*std::pow(500.f,float(191-y)/191);
+            int k=int(std::round(freq*2048/frame.sampleRate));
+            float a=k<=1024?std::clamp(1.f+Decibels::gainToDecibels(bins[std::max(1,k)]/1024.f,-90.f)/90.f,0.f,1.f):0.f;
+            waterfall.setPixelAt(column,y,ink(0x081117).interpolatedWith(ink(0x309b9b),std::min(1.f,a*1.6f))
+                                  .interpolatedWith(ink(0xffcf82),std::max(0.f,a*2.5f-1.5f)));
+        }
+        column=(column+1)%640;
+    }
+    void timerCallback() override {
+        if(!isShowing()) return;
+        if(port.poll(frame)&&view.getSelectedId()==2) spectrum();
+        sync(); repaint();
+    }
+    static void label(Graphics& g,String text,Rectangle<int> r,Colour c,int alignment=Justification::centred,float size=12.f) {
+        g.setColour(c); g.setFont(size);
+        g.drawText(text,r,alignment,true);
+    }
+    void waveform(Graphics& g) {
+        int x=buffer.getX(), y=buffer.getY(), w=buffer.getWidth();
+        g.setColour(ink(0x10232a));
+        auto filled=buffer.withLeft(x+w-int(std::min(1.f,frame.seconds/30)*w));
+        g.fillRect(filled);
+        for(int j=0;j<1200;j++){
+            float a=std::min(1.f,std::sqrt(frame.peaks[j]))*32;
+            g.setColour(ink(0x537989)); g.drawVerticalLine(x+j*w/1200,y+43-a,y+43+a);
+        }
+        for(int i=0;i<=6;i++){
+            int px=x+w*i/6;
+            g.setColour(ink(0x324149));g.drawVerticalLine(px,float(y),float(y+76));
+            label(g,i==6?"NOW":String(5*i-30)+" s",{std::clamp(px-20,x,x+w-40),y+75,40,16},ink(0x98aeb7));
+        }
+        for(int i=0;i<frame.count;i++){
+            auto& d=frame.dots[i];
+            g.setColour(tint(d.head).withAlpha(.62f));
+            g.fillRect(x+int(w*(1-d.age/30)),y+69,2,5);
+        }
+        for(int j=1;j<=4;j++){
+            int i=(selected+j)%4, n=6+i*10;
+            int px=x+int(w*(1-value(n+3)/30));
+            auto colour=tint(i).withAlpha(value(n)>.5f||selected==i?1.f:.42f);
+            g.setColour(colour); g.fillRect(px,y,i==selected?2:1,72);
+            Rectangle<int> box(std::clamp(px-9,x,x+w-18),y+i*17,18,16);
+            g.fillRoundedRectangle(box.toFloat(),3);
+            label(g,String::charToString(juce_wchar('A'+i)),box,ink(0x0b1417));
+        }
+    }
+    void drawField(Graphics& g) {
+        Graphics::ScopedSaveState save(g);
+        g.reduceClipRegion(field);
+        auto bounds=field.reduced(42,27);
+        int x=bounds.getX(), y=bounds.getY(), w=bounds.getWidth(), h=bounds.getHeight();
+        int cx=bounds.getCentreX(),cy=bounds.getCentreY();
+        auto muted=ink(0x91aab3);
+        int mode=view.getSelectedId();
+        if(mode==2) {
+            int split=w*(640-column)/640;
+            g.drawImage(waterfall,x,y,split,h,column,0,640-column,192);
+            if(column) g.drawImage(waterfall,x+split,y,w-split,h,0,0,column,192);
+            for(int j=0;j<4;j++) {
+                int f=40*int(std::pow(8,j));
+                label(g,String(f),{x-41,y+h-j*h/3-8,40,16},muted);
+            }
+            label(g,"OUTPUT   /   MONO SUM     ·     2048 FFT     ·     NEWEST AT RIGHT",
+                  field.withTop(bounds.getBottom()),muted);
+            return;
+        }
+        if(mode==4) {
+            int m=int(value(base()+2));
+            if(m<Cells) {
+                label(g,"Select Cells or Weave on this head to follow the pattern",bounds,muted,Justification::centred,16);
+                return;
+            }
+            auto n=frame.steps[selected];
+            for(int row=0;row<16;row++) for(int col=0;col<32;col++){
+                bool lit=frame.fabric[selected][row]&(1u<<col);
+                Rectangle<int> thread(x+w*col/32,y+h*row/16,w*(col+1)/32-w*col/32,h*(row+1)/16-h*row/16);
+                g.setColour(lit?tint(selected).interpolatedWith(ink(0xffcb89),.24f*(row%3)):ink(0x192a34));
+                g.fillRoundedRectangle(thread.reduced(1).toFloat(),2);
+                if(row==15&&n&&col==int((n-1)%32)){
+                    g.setColour(Colours::white); g.drawRect(thread,2);
+                }
+            }
+            label(g,"32 STEPS    /    LAST 16 ROWS    ·    AFTER WEAR",field.withTop(bounds.getBottom()),muted);
+            return;
+        }
+        bool orbit=mode==3;
+        if(orbit) {
+            for(int j=1;j<=4;j++){
+                float rx=w*.116f*j,ry=h*.114f*j;
+                g.setColour(tint(j-1).withAlpha(.23f));
+                g.drawEllipse(cx-rx,cy-ry,2*rx,2*ry,1);
+            }
+        } else {
+            for(int j=-2;j<=2;j++){
+                int py=cy-j*h/4;
+                g.setColour(ink(j?0x223139:0x42545b));g.fillRect(x,py,w,1);
+                label(g,String(j*12),{x-38,py-8,34,16},muted);
+            }
+            for(int j=0;j<=8;j++){
+                g.setColour(ink(j==4?0x42545b:0x1c2b31));
+                g.fillRect(x+w*j/8,y,1,h);
+            }
+        }
+        label(g,orbit?"RADIUS = HEAD     /     ANGLE = GRAIN AGE     /     DIRECTION = PLAYBACK":
+              "L                                      STEREO   /   PITCH (st)                                      R",
+              field.withTop(bounds.getBottom()),muted);
+        for(int i=0;i<frame.count;i++) {
+            const auto& d=frame.dots[i];
+            float pitch=12.f*std::log2(std::abs(d.speed));
+            float px=cx+d.pan*w*.5f,py=cy-std::clamp(pitch,-24.f,24.f)*h/48.f;
+            float dx=d.speed>0?1.f:-1.f,dy=0;
+            if(orbit) {
+                float a=dx*d.progress*MathConstants<float>::twoPi;
+                px=cx+std::sin(a)*(d.head+1)*w*.116f;
+                py=cy-std::cos(a)*(d.head+1)*h*.114f;
+                dy=dx*std::sin(a); dx*=std::cos(a);
+            }
+            float glow=std::sqrt(std::clamp(d.level,0.f,1.f));
+            float tail=5+48*d.duration, radius=2+4*glow;
+            auto col=tint(d.head);
+            g.setGradientFill(ColourGradient(col.withAlpha(glow),px,py,col.withAlpha(0.f),px-tail*dx,py-tail*dy,false));
+            g.drawLine(px,py,px-tail*dx,py-tail*dy,2);
+            for(int j=3;j>=1;j--){
+                float r=radius*j;
+                g.setColour(col.withAlpha(glow*(j==1?.83f:.1f)));
+                g.fillEllipse(px-r,py-r,2*r,2*r);
+            }
+            g.setColour(Colours::white.withAlpha(glow));g.fillEllipse(px-1,py-1,2,2);
+        }
+        if(!frame.count)
+            label(g,frame.seconds<.01f?"Feed audio into the buffer before freezing":
+                  value(base()+1)>.5f?"MIDI chord enabled  /  Hold a note":"Waiting for grains",
+                  bounds,muted,Justification::centred,15);
+    }
+public:
+    Editor(AudioProcessor& processor,Tree& v,DisplayPort& source)
+        :AudioProcessorEditor(processor),tree(v),port(source) {
+        setLookAndFeel(&skin);
+        addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave"},1);
+        view.setSelectedId(1,dontSendNotification);
+        addAndMakeVisible(fps); fps.addItemList({"15 fps","30 fps","60 fps"},1);
+        fps.setSelectedId(2,dontSendNotification);
+        fps.onChange=[this]{startTimerHz(15<<(fps.getSelectedId()-1));};
+        addAndMakeVisible(expand);
+        expand.onClick=[this]{focus=!focus;expand.setButtonText(focus?"Controls":"Expand");choose(selected);};
+        addAndMakeVisible(patch);
+        patch.setTextWhenNothingSelected("Load preset...");
+        patch.addItemList({"Avaruuspöly","Jäätynyt kuoro","Persialainen matto","Konehuone","Init"},1);
+        patch.onChange=[this]{factory(patch.getSelectedItemIndex());};
+        button(freeze,1); menu(rule,5);
+        int ids[]={0,2,3,4};
+        for(int i=0;i<4;i++){
+            knob(common[i],ids[i],ink(0xc5d7da),"");
+            auto& c=channels[i]; int n=6+i*10;
+            addAndMakeVisible(tabs[i]);
+            tabs[i].onClick=[this,i]{choose(i);};
+            button(c.power,n);button(c.midi,n+1);menu(c.mode,n+2);
+            const char* units[]={" s"," ms",""," st","","",""};
+            for(int j=0;j<7;j++) knob(c.knobs[j],n+3+j,tint(i),units[j]);
+        }
+        setResizable(true,true); setResizeLimits(940,680,2000,1500);
+        setSize(1060,740);choose(0);port.poll(frame);startTimerHz(30);
+    }
+    ~Editor() override { stopTimer(); endDrag(); setLookAndFeel(nullptr); }
+    void resized() override {
+        int w=getWidth(),h=getHeight();
+        patch.setBounds(w-672,14,174,30);freeze.setBounds(w-486,14,104,30);
+        view.setBounds(w-362,14,132,30);fps.setBounds(w-220,14,90,30);expand.setBounds(w-118,14,100,30);
+        buffer={18,65,w-36,92};
+        int top=h-258;
+        field={18,166,w-36,(focus?h-18:top-10)-166};
+        if(focus)return;
+        int cell=(w-36)/4;
+        for(int i=0;i<4;i++){
+            tabs[i].setBounds(18+i*cell,top,cell-5,34);
+            auto& c=channels[i];
+            c.power.setBounds(18,top+45,60,28);
+            c.midi.setBounds(86,top+45,116,28);
+            c.mode.setBounds(210,top+45,126,28);
+            int k=(w-42)/11;
+            for(int j=0;j<7;j++) c.knobs[j].setBounds(18+j*k,top+110,k,109);
+            common[i].setBounds(24+(i+7)*k,top+110,k,109);
+        }
+        rule.setBounds(w-125,top+45,105,28);
+    }
+    void paint(Graphics& g) override {
+        int w=getWidth(),h=getHeight();
+        auto soft=ink(0x9eb1b9);
+        g.fillAll(ink(0x141c21));
+        label(g,"H I U K K A N E N",{18,10,212,29},ink(0xf1f6f7),Justification::centredLeft,21);
+        label(g,"GRANULAR   /   04",{20,37,190,17},soft,Justification::centredLeft,10);
+        for(auto r:{buffer,field}){
+            g.setColour(ink(0x080f14));g.fillRoundedRectangle(r.toFloat(),5);
+        }
+        waveform(g);
+        label(g,(value(1)>.5f?"FROZEN    ":"BUFFER    ")+String(frame.seconds,1)+" / 30 s",
+              {32,field.getY()+3,240,20},tint(0),Justification::centredLeft);
+        label(g,String(frame.count)+" / 256 GRAINS     ·     "+String(frame.bpm,1)+" BPM",
+              {w-286,field.getY()+3,250,20},soft,Justification::centredRight);
+        drawField(g);
+        if(focus)return;
+        int top=h-258,k=(w-42)/11;
+        label(g,"CELL RULE",{w-222,top+45,90,28},soft);
+        label(g,"HEAD "+String::charToString(juce_wchar('A'+selected))+"    /    "+
+              String(value(base()+3),2)+" seconds back",{350,top+45,290,28},tint(selected),Justification::centredLeft);
+        const char* names[]={"LOOKBACK","LENGTH","DENSITY","PITCH","REVERSE","SPREAD","LEVEL","MIX","FEEDBACK","MIDI ROOT","WEAR"};
+        for(int j=0;j<11;j++) label(g,names[j],{18+j*k+(j>=7?6:0),top+89,k,21},j<7?tint(selected):soft);
+        g.setColour(ink(0x35444b)); g.fillRect(20+7*k,top+86,1,135);
+        int m=int(value(base()+2));
+        String help=m==Cloud?String(value(base()+5),1)+" grains/s":
+                    m==Attack?String("Trigger: input transients"):
+                    String(std::max(1,int(std::round(value(base()+5)/4))))+" steps/beat";
+        label(g,help+"     ·     Drag in the buffer to move the selected head",
+              {18,h-29,w-36,20},soft,Justification::centredLeft);
+    }
+    void mouseDown(const MouseEvent& e) override {
+        if(!buffer.contains(e.getPosition()))return;
+        for(int i=0;i<4;i++){
+            float x=buffer.getRight()-buffer.getWidth()*value(9+i*10)/30;
+            if(std::abs(x-e.x)<10 && (e.y-buffer.getY())/17==i){choose(i);break;}
+        }
+        drag=base()+3;
+        tree.getParameter(id(drag))->beginChangeGesture();
+        mouseDrag(e);
+    }
+    void mouseDrag(const MouseEvent& e) override {
+        if(drag<0)return;
+        tree.getParameter(id(drag))->setValueNotifyingHost(
+            std::clamp(float(buffer.getRight()-e.x)/buffer.getWidth(),0.f,1.f));
+    }
+    void endDrag(){
+        if(drag>=0) tree.getParameter(id(drag))->endChangeGesture();
+        drag=-1;
+    }
+    void mouseUp(const MouseEvent&) override {endDrag();}
+};
+}

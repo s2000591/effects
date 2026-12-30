@@ -1,5 +1,31 @@
 # Effects
 
+## Hiukkanen – oma editori
+
+Syötä stereoääntä. Valitse A–D ja vedä yläpalkista lukukohta (vasemmalla 30 s sitten, oikealla nykyhetki).
+Palkin väritetyn osan pituus kertoo, kuinka paljon muistissa on. Merkki on pyyntö:
+moottori siirtää tarvittaessa raetta, jotta se pysyy puskurissa. Pienet värimerkit
+näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita.
+
+* Cloud näyttää aktiivisten rakeiden panoroinnin ja transponoinnin (asteikon rajat ±24 st).
+  Oikealle osoittava kärki soi eteenpäin. Viivan pituus kuvaa kestoa, kirkkaus
+  ikkunaa, tasoa ja MIDI-voimakkuutta. Väri kertoo lukupään. Päällekkäiset pisteet
+  voivat peittää toisensa, aivan lyhyet rakeet voivat osua kuvien väliin.
+* Spectrum näyttää ulostulon monosumman historian (2048 pisteen Hann-FFT, 40 Hz–20 kHz,
+  näytetaajuuden sallimissa rajoissa). Yksi sarake per päivitys, uusin oikealla.
+* Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
+* Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
+  Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
+  täyttö ratkaisevat syntyykö ääntä. Cell rule ja Wear vaikuttavat kaikkiin päihin.
+* Expand piilottaa säätimet. Controls palauttaa ne. Valitse 15, 30 tai 60 kuvaa/s.
+  Päivitys riippuu myös isännän audiolohkon koosta. Piirto ja FFT tehdään käyttöliittymäsäikeessä.
+
+Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
+kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
+Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 46 oletusta.
+Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
+
 ## 0.8.0 – miksaus
 
 ### Puristin ja Punnus
