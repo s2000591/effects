@@ -1,5 +1,13 @@
 # Effects
 
+## Hiukkanen 0.6 – stereona toimiva VST3-efekti
+
+Syötä ääntä vähintään sekunti, kytke Freeze ja reititä MIDI samalle efektille. A / MIDI chord muuttaa koskettimet yhtä aikaa soiviksi transponoinneiksi suhteessa MIDI root -nuottiin (60 = alkuperäinen korkeus). Kun MIDI on päällä ja nuotteja ei ole pohjassa, uusia rakeita ei synny. Aseta Mix täysille kuullaksesi pelkät rakeet. B–D ovat aluksi pois. Kokeile B:llä rytmiä ilman MIDIä A:n soinnun alla.
+
+Yhteinen 30 s rengaspuskuri, neljä itsenäistä lukupäätä ja enintään 256 yhtäaikaista stereoääntä. Lookback valitsee kohdan sekunteina, Spread hajottaa aikaa ja panorointia. Cloud käyttää Density-arvoa rakeina sekunnissa, muut kellotetut tilat pyöristävät sen neljäsosan askeliksi iskua kohti. Tempo seuraa isäntää, vaihe on vapaa. Transient kuuntelee tulon iskuja. Cells käyttää 32 solun sääntöä, Weave peilaa rivin ja lisää reunuksen. Wear harventaa kumpaakin. Feedback kierrättää märän äänen pehmeän rajoituksen kautta. Freeze pysäyttää kirjoituksen. Säädöt tallentuvat, äänipuskuri ei. Äärimmäiset transponoinnit vaativat pitkän äänityksen tai lyhyemmät rakeet. Kaikki päät summautuvat stereoon.
+
+
+
 Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.com/s2000591/kirjasto) (`lib/kirjasto`, git-submoduli).
 
 | Plugin | Mitä |
