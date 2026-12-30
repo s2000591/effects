@@ -1,5 +1,54 @@
 # Effects
-## Puristin 0.7.0
+
+## 0.8.0 – miksaus
+
+### Puristin ja Punnus
+
+Puristin käsittelee neljää taajuusaluetta. Punnus on koko signaalin yhteinen kompressori.
+Sininen näyttää tulon huiput, minttu lähdön ja oranssi vaimennuksen samassa dB-asteikossa
+yläreunasta alaspäin. Puristimessa näytetään eniten vaimentava kaista ennen Mix- ja
+Auto Gain -säätöjä. Pysäytä pysäyttää vain kuvan. Vie hiiri iskun kohdalle tarkistaaksesi
+10 ms jakson arvot. 1 s / 4 s vaihtaa näkymän pituutta.
+
+Puristimessa valitse malli ja sen jälkeen piiri. Vertaa piirejä näyttää kuuden tunnistimen
+vasteen samasta tulosta samoilla kynnyksillä ja eri palautumisajoilla. Piirivalinta määrää
+kuultavan äänen. Nämä ovat käyttäytymismalleja, eivät tiettyjen laitteiden kopioita.
+Opto reagoi valokennon tavoin hitaasti, pitkän puristuksen jälkeen hitaammin.
+Diodisilta lisää kyllästystä. FET tarttuu iskuun nopeasti. VCA palautuu tasaisesti.
+Vari-Mu tiukentaa suhdetta tason kasvaessa. Alkuperäinen säilyttää 0.7:n asetukset.
+Kuuntelu ei muuta valittua piiriä.
+
+Punnuksessa kokeile ensin 3:1, Attack 12 ms ja Release 140 ms. Laske kynnystä kunnes
+oranssi käyrä käy iskuilla noin 2–4 dB alhaalla. Violetti viiva on kynnys. Oikealla on
+staattinen siirtokäyrä ennen ajoitusta ja lisävahvistusta. Jos bassorumpu pumppaa liikaa,
+nosta Tunnistus HP noin 80 hertsiin. Se vaikuttaa vain tunnistukseen. Erotus soittaa
+kuivan ja kompressoidun erotuksen ennen tasonsovitusta ja rinnakkaissekoitusta.
+Kuuntelu päättyy kun suljet editorin. Auto Gain nostaa käsiteltyä ääntä enintään 9 dB.
+
+### Spektriprässi (Spektriprassi.vst3)
+
+Anna efektin kuunnella muutama tahti. Keltainen viiva on opittu suhteellinen tavoite,
+alapaneelissa vihreä tarkoittaa nostoa ja oranssi vaimennusta. Jäädytä tavoite
+lukitsee jakauman ja tallentaa sen projektin mukana. Vapautus aloittaa uuden oppimisen.
+Ilman lukitusta oppiminen jatkuu koko ajan. Käytössä on oletuksena 32 kaistaa,
+tarkassa tilassa 64. Näyttö käyttää aina 64 mittauspistettä.
+
+Tasoitus hillitsee tavoitteen ylityksiä, Naapurit pehmentää vierekkäisten alueiden eroja,
+Resonanssit hillitsee paikallisia huippuja ja Hännät nostaa tavoitteen alittavia yksityiskohtia.
+Kokeile Liioittelua pienellä Tasoituksella ja Resonanssit nollassa. Jätä ulostuloon tilaa.
+Viive 2048 näytettä (42,7 ms / 48 kHz) ilmoitetaan isännälle.
+
+### Vaakataso ja Katto
+
+Vaakataso näyttää stereokorrelaation. Vasemmalle punaiselle painuva mittari voi kertoa
+monossa häviävistä äänistä. Tarkista Mono- ja Sivut-asennoilla ja palauta Stereo ennen vientiä.
+Mono alle vaimentaa sivusignaalia loivasti valitun jakotaajuuden alapuolella. Nolla ohittaa suodatuksen.
+
+Katto on stereoihin linkitetty näytehuippurajoitin 3 ms ennakolla. Kokeile kattoa −1 dBFS.
+Tulokäyrä on sisäänmenovahvistuksen jälkeen. Rajoitin ei mittaa näytteiden välisiä
+true peak -huippuja eikä korvaa LUFS-mittausta.
+
+## Puristimen perustoiminnot
 
 Nelikaistainen VST3 rumpubussille, mono tai stereo. Kokeile tavallisen kompressorin jälkeen.
 Jätä huippuihin tilaa. Auto Gain sovittaa keskimääräistä sähköistä tehoa

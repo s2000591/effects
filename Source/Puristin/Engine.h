@@ -6,7 +6,7 @@
 namespace puristin {
 using Bands=std::array<float,4>;
 struct Settings {
-    int model=1;
+    int model=1,circuit=0;
     float amount=.4f,punch=.55f,link=.25f,mix=1,output=0;
     bool match=true;
     Bands threshold{-18,-21,-24,-27};
@@ -45,25 +45,50 @@ class Engine {
     Bands maxima{},blockPeak{},gain{1,1,1,1},goal{1,1,1,1};
     float inEnergy=0,outEnergy=0,framePower=0,framePeak=0,wet=0,drive=0,level=1;
     float step(float ms)const{return 1-std::exp(-1.f/ms);}
+    Bands history[6]{},memory[6]{};
     void update(const Settings& s){
         const auto m=models[std::clamp(s.model,0,3)];
-        Bands target{};
-        float common=0;
-        for(int i=0;i<4;i++){
-            float over=db(blockPeak[i])-s.threshold[i]+(s.amount-.4f)*16;
-            // Continuous 6 dB soft knee, bounded upward compression in Murska.
-            float knee=over<=-3?0:over>=3?over:(over+3)*(over+3)/12;
-            float lift=m.lift*std::clamp(-over*.32f,0.f,6.f)*std::clamp((over+45)/20,0.f,1.f);
-            target[i]=std::min(24.f,knee*(1-1/m.ratio)*std::min(1.f,s.amount*2))-lift*s.amount;
-            common=std::max(common,target[i]);
+        Bands over{};
+        for(int i=0;i<4;i++)over[i]=db(blockPeak[i])-s.threshold[i]+(s.amount-.4f)*16;
+        // Six detector paths see identical peaks. Only one gain path feeds the output.
+        for(int c=0;c<6;c++){
+            Bands target{};
+            float common=0;
+            constexpr float knees[]={6,12,8,2,4,16};
+            float k=knees[c];
+            for(int i=0;i<4;i++){
+                float x=over[i],ratio=m.ratio;
+                if(c==1)ratio=1+(ratio-1)*.7f;
+                if(c==2)ratio+=.9f;
+                if(c==3)ratio+=2;
+                if(c==5)ratio=1+(ratio-1)*std::clamp(.24f+.05f*x,.18f,1.5f);
+                float knee=x<=-k/2?0:x>=k/2?x:(x+k/2)*(x+k/2)/(2*k);
+                float lift=m.lift*std::clamp(-x*.32f,0.f,6.f)*std::clamp((x+45)/20,0.f,1.f);
+                target[i]=std::min(24.f,knee*(1-1/ratio)*std::min(1.f,s.amount*2))-lift*s.amount;
+                common=std::max(common,target[i]);
+            }
+            float strongest=0;
+            for(int i=0;i<4;i++){
+                float wanted=target[i]+s.link*(common-target[i]);
+                float& gr=history[c][i];
+                float& slow=memory[c][i];
+                slow+=.003f*(std::max(gr,0.f)-slow);
+                float a=m.attack,r=m.release;
+                switch(c){
+                    case 1:a*=2.6f;r*=2+std::min(6.f,slow);break; // photocell memory
+                    case 2:a*=.55f;r*=1.2f+.18f*slow;break; // bridge
+                    case 3:a*=.09f;r*=.53f;break; // fast FET
+                    case 4:a*=.75f;r*=.82f;break; // VCA
+                    case 5:a*=1.8f;r*=2.4f+.24f*slow;break; // progressive ratio
+                }
+                float timing=wanted>gr?a*(.15f+2.7f*s.punch):r;
+                gr+=step(timing*(1.45f-.24f*i)*(1-s.link)+timing*s.link)*(wanted-gr);
+                strongest=std::max(strongest,gr);
+            }
+            compare[c]=strongest;
         }
-        for(int i=0;i<4;i++){
-            float wanted=target[i]+s.link*(common-target[i]);
-            float timing=wanted>reduction[i]?m.attack*(.15f+2.7f*s.punch):m.release;
-            float speed=step(timing*(1.45f-.24f*i)*(1-s.link)+timing*s.link);
-            reduction[i]+=speed*(wanted-reduction[i]);
-            goal[i]=amp(-reduction[i]);
-        }
+        reduction=history[std::clamp(s.circuit,0,5)];
+        for(int i=0;i<4;i++)goal[i]=amp(-reduction[i]);
         blockPeak={};
         float correction=s.match&&inEnergy>1.e-7f&&outEnergy>1.e-9f?
             std::clamp(10.f*std::log10(inEnergy/outEnergy),-6.f,6.f):0.f;
@@ -76,6 +101,7 @@ public:
     Listener listener;
     bool listening=false;
     Bands reduction{};
+    std::array<float,6> compare{};
     float makeup=0;
     void prepare(double rate){
         *this=Engine{};
@@ -91,7 +117,8 @@ public:
         const float targetMix=s.mix*std::min(1.f,10*s.amount);
         wet+=smooth*(targetMix-wet);
         if(std::abs(wet-targetMix)<.00001f)wet=targetMix;
-        drive+=smooth*(models[std::clamp(s.model,0,3)].drive*s.amount-drive);
+        float colour=s.circuit==2?1.9f:s.circuit==3?.6f:s.circuit==5?1.1f:0.f;
+        drive+=smooth*((models[std::clamp(s.model,0,3)].drive+colour)*s.amount-drive);
         outputGain+=smooth*(level-outputGain);
         for(int i=0;i<4;i++)gain[i]+=smooth*(goal[i]-gain[i]);
         for(int c=0;c<2;c++){

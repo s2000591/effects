@@ -31,11 +31,17 @@ jobs:
       - name: Test Puristin
         run: ./build/Release/PuristinTest.exe
 
+      - name: Test spectrum
+        run: ./build/Release/SpectrumTest.exe
+
+      - name: Test mixing processors
+        run: ./build/Release/MixTest.exe
+
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku','Hiukkanen','Puristin')) {
+          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku','Hiukkanen','Puristin','Spektriprassi','Punnus','Vaakataso','Katto')) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
           Copy-Item README.md dist/

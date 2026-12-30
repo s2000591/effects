@@ -8,6 +8,13 @@ float hit(int i,int rate){
     return float(.79*std::exp(-13*env)*std::sin(360*t)+.18*std::exp(-90*std::fmod(t,.125))*std::sin(41390*t));
 }
 int main(){
+    { Engine e;e.prepare(48000);Settings s;s.amount=.8f;
+      for(int i=0;i<480;i++){float l=.85f,r=.85f;e.process(l,r,s);}
+      auto attack=e.compare;
+      for(int i=0;i<7200;i++){float l=0,r=0;e.process(l,r,s);}
+      for(int i=0;i<6;i++)std::cout<<"circuit "<<i<<" attack "<<attack[i]<<" tail "<<e.compare[i]<<std::endl;
+      check(attack[3]>attack[1]&&attack[2]>attack[4]&&e.compare[1]>e.compare[3]);
+    }
     for(int rate:{44100,48000,96000}){
         Engine e;e.prepare(rate);e.start();
         Settings s;s.mix=0;

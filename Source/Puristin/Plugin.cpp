@@ -1,5 +1,6 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
+#include "../Common/Scope.h"
 
 namespace puristin {
 using namespace juce;
@@ -7,6 +8,8 @@ using State=AudioProcessorValueTreeState;
 const char* ids[]={"amount","punch","link","mix","output","low","body","hit","air"};
 const char* captions[]={"Puristus","Napakkuus","Liima","Mix","Ulos","Pohja","Runko","Isku","Ilma"};
 const StringArray modes{"Pehmeä","Napakka","Tehdas","Murska"};
+const StringArray circuits{"Alkuperäinen","Opto","Diodisilta","FET","VCA","Vari-Mu"};
+const StringArray traits{"Mallin oma vaste","Hidas, muistaa pitkät iskut","Napakka ja kyllästyvä","Nopea, leikkaa iskujen kärkiä","Tasainen palautuminen","Puristus kasvaa tason mukana"};
 static State::ParameterLayout layout(){
     State::ParameterLayout p;
     p.add(std::make_unique<AudioParameterChoice>(ParameterID{"model",1},"Malli",modes,1));
@@ -15,6 +18,7 @@ static State::ParameterLayout layout(){
     for(int i=0;i<9;i++)
         p.add(std::make_unique<AudioParameterFloat>(ParameterID{ids[i],1},captions[i],
             NormalisableRange<float>(i<4?0.f:i==4?-18.f:-54.f,i<4?100.f:i==4?12.f:0.f,.1f),defaults[i]));
+    p.add(std::make_unique<AudioParameterChoice>(ParameterID{"circuit",1},"Piiri",circuits,0));
     return p;
 }
 struct Processor final:AudioProcessor {
@@ -22,12 +26,16 @@ struct Processor final:AudioProcessor {
     std::atomic<float>* raw[9]{};
     std::atomic<float>* model=state.getRawParameterValue("model");
     std::atomic<float>* match=state.getRawParameterValue("match");
+    std::atomic<float>* circuit=state.getRawParameterValue("circuit");
+    std::atomic<float> comparison[6]{};
     Engine engine;
+    scope::History plot;
     std::atomic<int> command{0},progress{-1};
     std::atomic<float> meters[4]{},comp{0},suggested[8]{},peak{0};
     Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
         for(int i=0;i<9;i++)raw[i]=state.getRawParameterValue(ids[i]);
+        for(auto& m:comparison)m.store(0);
         for(auto& m:meters)m.store(0);
     }
     const String getName()const override{return "Puristin";}
@@ -35,14 +43,15 @@ struct Processor final:AudioProcessor {
         auto set=b.getMainOutputChannelSet();
         return set==b.getMainInputChannelSet()&&(set==AudioChannelSet::stereo()||set==AudioChannelSet::mono());
     }
-    void prepareToPlay(double rate,int)override{engine.prepare(rate);progress=-1;command=0;}
+    void prepareToPlay(double rate,int)override{engine.prepare(rate);plot.prepare(rate);progress=-1;command=0;}
     void releaseResources()override{}
     void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{
         ScopedNoDenormals guard;
         int action=command.exchange(0);
         if(action==1){engine.start();progress=0;}
         if(action==2){engine.listening=false;progress=-1;}
-        Settings s;
+        Settings s;s.circuit=int(circuit->load());
+        std::array<float,6> high{};
         s.model=int(model->load());s.match=match->load()>.5f;
         s.amount=raw[0]->load()*.01f;s.punch=raw[1]->load()*.01f;
         s.link=raw[2]->load()*.01f;s.mix=raw[3]->load()*.01f;s.output=raw[4]->load();
@@ -52,11 +61,16 @@ struct Processor final:AudioProcessor {
         bool measuring=engine.listening;
         float maxLevel=0;
         for(int i=0;i<buffer.getNumSamples();i++){
+            float input=std::max(std::abs(l[i]),std::abs(r[i]));
             engine.process(l[i],r[i],s);
+            plot.push(input,std::max(std::abs(l[i]),std::abs(r[i])),engine.compare[s.circuit]);
+            for(int c=0;c<6;c++)high[c]=std::max(high[c],engine.compare[c]);
             maxLevel=std::max({maxLevel,std::abs(l[i]),std::abs(r[i])});
         }
         peak=std::max(peak.load()*float(std::exp(-buffer.getNumSamples()/getSampleRate()*2)),maxLevel);
         for(int i=0;i<4;i++)meters[i]=engine.reduction[i];
+        float decay=float(std::exp(-buffer.getNumSamples()/getSampleRate()*12));
+        for(int c=0;c<6;c++)comparison[c]=std::max(comparison[c].load()*decay,high[c]);
         comp=engine.makeup;
         if(measuring){
             if(!engine.listening){
@@ -97,15 +111,29 @@ struct Processor final:AudioProcessor {
 };
 struct Editor final:AudioProcessorEditor,private Timer {
     Processor& p;
-    ComboBox model;
+    ComboBox model,circuit;
+    scope::Plot scopeView{p.plot};
+    std::unique_ptr<State::ComboBoxAttachment> circuitSelector;
+    float traces[6][96]{};
+    int cursor=0;
     ToggleButton match{"Auto Gain"};
+    TextButton toggle{"Vertaa piirejä"};
     TextButton learn{"Kuuntele"},apply{"Ota käyttöön"};
     Slider knobs[9];
     std::unique_ptr<State::SliderAttachment> sliders[9];
     std::unique_ptr<State::ComboBoxAttachment> selector;
     std::unique_ptr<State::ButtonAttachment> agc;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor){
-        setSize(650,386);
+        setSize(650,604);
+        addAndMakeVisible(scopeView);scopeView.setBounds(14,425,622,166);
+        addAndMakeVisible(toggle);toggle.setBounds(490,387,146,30);
+        toggle.onClick=[this]{
+            scopeView.setVisible(!scopeView.isVisible());
+            toggle.setButtonText(scopeView.isVisible()?"Vertaa piirejä":"Näytä signaali");
+            setSize(650,scopeView.isVisible()?604:624);repaint();
+        };
+        addAndMakeVisible(circuit);circuit.addItemList(circuits,1);circuit.setBounds(14,387,163,30);
+        circuitSelector=std::make_unique<State::ComboBoxAttachment>(p.state,"circuit",circuit);
         addAndMakeVisible(model);model.addItemList(modes,1);model.setBounds(235,14,146,32);
         selector=std::make_unique<State::ComboBoxAttachment>(p.state,"model",model);
         addAndMakeVisible(match);match.setBounds(401,14,112,32);
@@ -127,6 +155,8 @@ struct Editor final:AudioProcessorEditor,private Timer {
         timerCallback();startTimerHz(24);
     }
     void timerCallback()override{
+        for(int c=0;c<6;c++)traces[c][cursor]=p.comparison[c].load();
+        cursor=(cursor+1)%96;
         auto n=p.progress.load();
         learn.setButtonText(n>=0&&n<800?"Keskeytä":"Kuuntele");
         apply.setEnabled(n==800);repaint();
@@ -152,6 +182,24 @@ struct Editor final:AudioProcessorEditor,private Timer {
         }
         g.setColour(Colour(0xffeee6ce));
         for(int i=0;i<5;i++)g.drawText(captions[i],14+i*125,189,122,22,Justification::centred);
+        g.setFont(14.f);
+        g.drawText(scopeView.isVisible()?String("Vaimennus = voimakkain kaista"):String("Sama tulo   /   4 s   /   12 dB"),187,386,299,30,Justification::centredLeft);
+        if(!scopeView.isVisible())for(int c=0;c<6;c++){
+            int y=425+32*c;
+            bool active=c==int(p.circuit->load());
+            g.setColour(Colour(active?0xff34433f:0xff15201f));g.fillRect(14,y,622,30);
+            g.setColour(Colour(active?0xffedb574:0xffb6cebf));
+            g.drawText(circuits[c],21,y,103,30,Justification::centredLeft);
+            g.drawText(traits[c],126,y,221,30,Justification::centredLeft);
+            Path path;
+            for(int i=0;i<96;i++){
+                float x=350+2.22f*i,h=y+3+std::min(24.f,2*traces[c][(cursor+i)%96]);
+                if(i==0)path.startNewSubPath(x,h);else path.lineTo(x,h);
+            }
+            g.strokePath(path,PathStrokeType(1.6f));
+            g.drawText(String(p.comparison[c].load(),1)+" dB",568,y,60,30,Justification::centredRight);
+        }
+        g.setFont(15.f);g.setColour(Colour(0xffeee6ce));
         int n=p.progress.load();
         String info="Soita rumpulenkkiä ja paina Kuuntele.";
         if(n>=0&&n<800)info="Kuuntelu   "+String(n*.01,1)+" / 8 s    •    tauot ohitetaan";
