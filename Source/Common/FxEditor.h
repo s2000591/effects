@@ -80,6 +80,11 @@ private:
     juce::TooltipWindow tooltips { this, 500 };
     int shown = -1, algoAreaH = 200;
 
+    juce::TextButton undo{"Kumoa"},redo{"Tee uudelleen"},compare{"Vertaa   A / B"},load{"Avaa"},save{"Tallenna"};
+    juce::MemoryBlock other;
+    bool comparing=false;
+    std::unique_ptr<juce::FileChooser> chooser;
+    void preset(bool writing);
     Inspector scope {proc};
     int baseH=700;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxEditor)

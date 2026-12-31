@@ -12,7 +12,9 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
     std::string id;
     std::vector<float> v,live,previous;
     std::vector<juce::RangedAudioParameter*> params, touched;
-    bool alternate=false,hold=false;
+    bool alternate=false;
+    std::array<float,360> filterCurve{};
+    std::array<float,12> harmonics{};
     using Bank=kfx::Tulivuori;
     Bank bank;
     using Line=std::array<float,360>;
@@ -22,12 +24,17 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
     explicit Inspector(FxProcessor& p,juce::ComboBox* combo=nullptr)
       :EffectView(C(p.getInfo().accent)),proc(p),page(combo),name(p.getInfo().name){
         for(auto* b:{&mode,&copy,&flip,&blend,&dice})addChildComponent(b);
-        mode.onClick=[this]{alternate=!alternate;buttons();repaint();};
+        mode.onClick=[this]{alternate=!alternate;for(auto& path:trails)path.clear();buttons();repaint();};
         copy.onClick=[this]{action(0);};flip.onClick=[this]{action(1);};
         blend.onClick=[this]{action(2);};dice.onClick=[this]{action(3);};
         live.reserve(110);
     }
-    ~Inspector()override{stopTimer();finish();proc.trace.enabled=false;}
+    ~Inspector()override{
+        stopTimer();finish();proc.trace.enabled=false;
+#ifndef STUDIO_VIEW
+        if(cancel)cancel->store(true);
+#endif
+    }
     bool orbit()const{return id=="kiertorata";}
     bool space()const{return orbit()||id=="binauraali";}
     bool volcano()const{return id=="volcano";}
@@ -35,12 +42,16 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
     int height()const{return volcano()?228:space()?228:pattern()?134:168;}
     void select(int a){
         finish(); index=a;
+#ifndef STUDIO_VIEW
+        if(cancel)cancel->store(true);
+        pending=-1;ready=false;
+#endif
         const auto& d=proc.getInfo().defs[a];id=d.id;
         params.clear();previous.clear();live.clear();v.clear();alternate=false;
         for(auto& par:d.params)params.push_back(proc.apvts.getParameter(algoParamId(d,par)));
         for(auto& path:trails)path.clear();
         samples={};peaks={};peak={};partial=0;
-        buttons();proc.trace.enabled=true;timerCallback();startTimerHz(24);
+        buttons();proc.trace.enabled=true;startTimerHz(24);timerCallback();
     }
     void buttons(){
         bool shape=id=="muotoilija";
@@ -56,6 +67,9 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
     }
     int selected()const{return page?std::clamp(page->getSelectedId()-1,0,7):0;}
     void put(int i,float value){
+#ifdef STUDIO_VIEW
+        if(touched.empty())proc.history.beginNewTransaction();
+#endif
         auto* p=params.at(i);
         if(std::find(touched.begin(),touched.end(),p)==touched.end()){
             p->beginChangeGesture();touched.push_back(p);
@@ -118,6 +132,7 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
 #ifndef STUDIO_VIEW
     using Echo=std::array<Line,5>;
     Echo echo{};
+    std::shared_ptr<std::atomic<bool>> cancel;
     std::future<Echo> job;
     std::vector<float> requested;
     int pending=-1;
@@ -133,11 +148,13 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
         auto key=v;key.insert(key.end(),{float(ctx.bpm),float(ctx.syncSeconds),rate});
         if(pending==index&&key==requested)return;
         ready=false;requested=key;pending=index;
-        job=std::async(std::launch::async,[make=proc.getInfo().defs[index].make,p=v,sr=rate,ctx]{
+        cancel=std::make_shared<std::atomic<bool>>(false);
+        job=std::async(std::launch::async,[stop=cancel,make=proc.getInfo().defs[index].make,p=v,sr=rate,ctx]{
             Echo result{};auto fx=make();fx->prepare(sr);fx->reset();fx->apply(p.data(),ctx);
             float lo=0,mid=0,lpf=1-std::exp(-1256.f/sr),hpf=1-std::exp(-18850.f/sr);
             int length=int(4*sr);
             for(int i=0;i<length;++i){
+                if((i&255)==0&&stop->load(std::memory_order_relaxed))break;
                 float l=i?0:.5f,r=l;fx->process(l,r);
                 if(!std::isfinite(l)||!std::isfinite(r))break;
                 float x=.5f*(l+r);lo+=lpf*(x-lo);mid+=hpf*(x-mid);
@@ -150,6 +167,55 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
         });
     }
 #endif
+#ifdef STUDIO_VIEW
+    // Isolated input probes. Their samples never enter the host or the live processor.
+    void probe(){
+        auto model=proc.getInfo().defs[index].make();
+        model->prepare(rate);model->reset();model->apply(v.data(),Ctx{});
+        constexpr int bin=37;
+        std::array<std::complex<float>,N> b;
+        bool filter=id=="filter";
+        for(int i=filter?0:-N;i<N;++i){
+            float l=filter?(i==0?.02f:0.f):.5f*std::sin(6.283185307f*bin*i/N),r=l;
+            model->process(l,r);
+            if(i>=0)b[i]=l;
+        }
+        fft.run(b.data(),false);
+        if(filter){
+            for(int i=0;i<360;++i){
+                float p=hz(i/359.f)*N/rate;
+                if(p>=N/2){filterCurve[i]=0;continue;}
+                int k=int(p);
+                float y=std::abs(b[k])*(1-(p-k))+std::abs(b[k+1])*(p-k);
+                filterCurve[i]=(db(y/.02f)+72)/96;
+            }
+        }else for(int i=0;i<12;++i)
+            harmonics[i]=unit((db(std::abs(b[bin*(i+1)])*2/N)+96)/96);
+    }
+#endif
+    void radio(G& g){
+        panel(g,"VIRITYS",S::fromUTF8("Vedä vastaanotinta    /    Vaihto + vedä lähetintä"));
+        R eye=box.removeFromLeft(155);auto p=eye.getCentre();
+        float delta=v[1]-v[0],opening=unit(std::abs(delta)/std::max(v[0]*.1f,1.f));
+        g.setColour(C(0xff102822));g.fillEllipse(p.x-49,p.y-49,98,98);
+        juce::Path fan;
+        fan.addPieSegment(p.x-45,p.y-45,90,90,.01f+opening*2.7f,6.27f-opening*2.7f,.28f);
+        g.setGradientFill(juce::ColourGradient(C(0xff13523d),p.x,p.y,C(0xff83ffd0),p.x+46,p.y,true));
+        g.fillPath(fan);
+        auto x=[&](float f){return box.getX()+box.getWidth()*std::log(f/80)/std::log(600.f);};
+        for(int i=1;i<60;++i){
+            float xx=box.getX()+i*box.getWidth()/60;
+            g.setColour(grey);g.drawLine(xx,box.getCentreY()-4,xx,box.getCentreY()+(i%5?2:10));
+        }
+        for(int i=0;i<2;++i){
+            C c=i?aqua:gold;
+            float y=i?box.getCentreY()+23:box.getY();
+            label(g,(i?S("RX   "):S("TX   "))+S(juce::roundToInt(v[i]))+" Hz",box.getX(),y,c);
+            g.setColour(c);g.drawLine(x(v[i]),box.getCentreY(),x(v[i]),y+10,1.8f);
+            dot(g,{x(v[i]),y+10},c);
+        }
+        label(g,"RX - TX    "+S(juce::roundToInt(delta))+" Hz",box.getRight()-187,box.getBottom()+1,white,190);
+    }
     void timerCallback()override{
         read(proc.trace,proc.getSampleRate());
         v.resize(params.size());
@@ -162,12 +228,19 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
         }
 #ifdef STUDIO_VIEW
         if((space()||volcano()||pattern()||id=="hajoava"||id=="muotoilija")&&proc.currentAlgo()==index)proc.algoVisual(live);
+        if(id=="filter"||id=="studio"||id=="air"){
+            auto key=v;key.push_back(rate);
+            if(previous!=key){probe();previous=key;}
+        }
         if(volcano()){
             auto key=v;key[1]=0;key.push_back(rate);
             if(key!=previous){response();previous=key;}
         }
 #else
-        if(name=="Viive"||name=="Kaiku")updateEcho();
+        if(name=="Viive"||name=="Kaiku"){
+            try{updateEcho();}
+            catch(const std::exception&){ready=false;pending=-1;stopTimer();}
+        }
 #endif
         repaint();
     }
@@ -189,8 +262,8 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
         label(g,"L",centre.x-221,centre.y-10,grey);label(g,"R",centre.x+215,centre.y-10,grey);
         label(g,"ETU",centre.x-12,29,grey,45,11);
         label(g,orbit()?"KIERROSAIKA":"SUUNTA",30,61,grey);
-        label(g,orbit()?S(v[1],2)+" s":S(v[0],0)+S::fromUTF8("°"),30,90,white,170,24);
-        label(g,orbit()?"Kallistus  "+S(v[4],0)+S::fromUTF8("°"):"Korkeus  "+S(v[1],0)+S::fromUTF8("°"),30,125,accent);
+        label(g,orbit()?S(v[1],2)+" s":S(juce::roundToInt(v[0]))+S::fromUTF8("°"),30,90,white,170,24);
+        label(g,orbit()?"Kallistus  "+S(juce::roundToInt(v[4]))+S::fromUTF8("°"):"Korkeus  "+S(juce::roundToInt(v[1]))+S::fromUTF8("°"),30,125,accent);
         label(g,orbit()?"Doppler  "+S(v[5],2)+"x":S::fromUTF8("Etäisyys  ")+S(v[2],1)+" m",30,149,grey);
         for(int i=0;i<n;++i){
             C c=std::array<C,4>{aqua,gold,accent,C(0xffeb93d3)}[i];
@@ -248,6 +321,7 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
     }
     void paint(G& g)override{
         if(index<0)return;
+        if(id=="tx")return radio(g);
         if(space())return planet(g);
         if(volcano())return mountain(g);
         if(pattern()){
@@ -277,7 +351,7 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
 #ifndef STUDIO_VIEW
         if(name=="Viive"||name=="Kaiku"){
             bool delay=name=="Viive";
-            panel(g,S::fromUTF8("MÄRKÄ IMPULSSIVASTE   /   4 s"),!ready?S::fromUTF8("Lasketaan…"):delay?S::fromUTF8("Vasen ylhäällä   /   oikea alhaalla     •     ennen miksausta"):S::fromUTF8("Alle 200 Hz   /   200 Hz – 3 kHz   /   yli 3 kHz      •     ennen miksausta"));
+            panel(g,S::fromUTF8("MÄRKÄ IMPULSSIVASTE   /   4 s"),!isTimerRunning()?"Laskenta ei onnistunut":!ready?S::fromUTF8("Lasketaan…"):delay?S::fromUTF8("Vasen ylhäällä   /   oikea alhaalla     •     ennen miksausta"):S::fromUTF8("Alle 200 Hz   /   200 Hz – 3 kHz   /   yli 3 kHz      •     ennen miksausta"));
             if(ready)for(int j=delay?0:2;j<(delay?2:5);++j){
                 C c=j==0||j==2?gold:j==3?aqua:accent;
                 if(delay)for(int i=0;i<360;++i){
@@ -289,8 +363,17 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
             return;
         }
 #endif
-        if(name=="Isku"||name=="Silmukka"||name=="Keinu"||name==S::fromUTF8("Häiriö")){
-            bool side=name=="Keinu"||name=="Silmukka";
+        if(name=="Keinu"){
+            panel(g,S::fromUTF8("L / R   •   20 ms"),S::fromUTF8("Vasen ja oikea kanava  /  viimeiset 20 ms     •     stereokuva"));
+            stereo(g,box.removeFromRight(165));
+            int n=std::clamp(int(rate*.02f),2,N);
+            for(int k=0;k<2;k++)curve(g,box,k?gold:aqua,n,[&](int i){
+                auto sample=samples[(pos+N-n+i)%N];return .5f+.5f*(k?sample.right:sample.left);
+            });
+            return;
+        }
+        if(name=="Isku"||name=="Silmukka"||name==S::fromUTF8("Häiriö")){
+            bool side=name=="Silmukka";
             panel(g,alternate?"            HUIPUT   /   1 s":"            HUIPUT   /   4 s",S::fromUTF8("Tulo  ·  harmaa      Lähtö  ·  väri       /       −60 … +6 dB"));
             if(id=="hajoava"){
                 R r=box.removeFromRight(220);auto p=r.getCentre().translated(-42,0);
@@ -307,8 +390,16 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
             return;
         }
         bool drive=name==S::fromUTF8("Särö")||name==S::fromUTF8("Väri");
-        panel(g,drive?"            AALTO   /   SPEKTRI":"SPEKTRI   /   Hz",name=="Kudos"?S::fromUTF8("Harmaa  ·  tulo      Kulta  ·  sivuketju L      Väri  ·  lähtö"):S::fromUTF8("Harmaa  ·  tulo      Väri  ·  lähtö     /     mono     −90 … +6 dB"));
-        if(drive){
+        panel(g,(id=="studio"||id=="air")?S::fromUTF8("YLÄSÄVELET   /   SPEKTRI"):drive?"            AALTO   /   SPEKTRI":"SPEKTRI   /   Hz",name=="Kudos"?S::fromUTF8("Harmaa  ·  tulo      Kulta  ·  sivuketju L      Väri  ·  lähtö"):S::fromUTF8("Harmaa  ·  tulo      Väri  ·  lähtö     /     mono     −90 … +6 dB"));
+        if(id=="studio"||id=="air"){
+            R probeBox=box.removeFromLeft(285).withTrimmedRight(20);
+            for(int i=0;i<12;++i){
+                float x=probeBox.getX()+i*21.f,h=harmonics[i]*(probeBox.getHeight()-24);
+                g.setColour(i%2?aqua:gold);g.fillRect(x,probeBox.getBottom()-h,15.f,h);
+                label(g,S(i+1),x,box.getBottom()+1,grey,21,11);
+            }
+            label(g,"Testisini  "+S(juce::roundToInt(rate*37/N))+" Hz   /   -6 dBFS",probeBox.getX(),box.getY(),white,240,13);
+        }else if(drive){
             R wave=box.removeFromLeft(285).withTrimmedRight(20);
             int n=alternate?256:1024;
             for(int i=0;i<2;++i)curve(g,wave,i?accent:grey,n,[&](int j){
@@ -317,13 +408,35 @@ struct Inspector final : kfx::EffectView, private juce::Timer {
         }
         scale(g);spectrum(g,0,grey);spectrum(g,1,accent);
         if(name=="Kudos")spectrum(g,2,gold);
+        if(id=="filter"){
+            curve(g,box,gold,360,[&](int i){return filterCurve[i];});
+            label(g,"Impulssi  -72 ... +24 dB",box.getX()+8,box.getY(),gold,175,12);
+        }
+        if(name=="Takaisku"&&index<5){
+            bool modal=index==2||index==3;
+            for(int i=0;i<16;++i){
+                float f=v[0]*(i+1)*(modal?std::sqrt(1.f+v[9]*.002f*i*i):1.f);
+                if(f>=std::min(20000.f,.46f*rate))break;
+                float x=box.getX()+norm(f)*box.getWidth();
+                g.setColour(gold.withAlpha(i?.38f:.92f));g.drawLine(x,box.getY(),x,box.getBottom(),i?1.f:2.f);
+            }
+            label(g,(modal?"Moodit":S::fromUTF8("Osasävelet"))+S("   /   ")+S(juce::roundToInt(v[0]))+S::fromUTF8(" Hz   /   ilman MIDIä"),box.getX()+8,box.getY(),gold,254,12);
+        }
+        if(name==S::fromUTF8("Särö")){
+            float cx=box.getX()+norm(v[2])*box.getWidth();
+            dot(g,{cx,box.getBottom()-v[3]*box.getHeight()},gold);
+            label(g,"Fokus   /   "+S(juce::roundToInt(v[2]))+" Hz",box.getX()+10,box.getY(),gold,174,12);
+        }
         if(id=="filter"||id=="wah")dot(g,{box.getX()+norm(v[id=="filter"?1:2])*box.getWidth(),box.getBottom()-box.getHeight()*v[id=="filter"?2:7]},white);
     }
     void mouseDown(const juce::MouseEvent& e)override{finish();mouseDrag(e);}
     void mouseUp(const juce::MouseEvent&)override{finish();}
     void mouseDrag(const juce::MouseEvent& e)override{
         if(box.isEmpty())return;
+        if(grab<0&&e.position.y<box.getY()-5)return;
         float x=unit((e.position.x-box.getX())/box.getWidth()),y=unit((box.getBottom()-e.position.y)/box.getHeight());
+        if(id=="tx")put(e.mods.isShiftDown()?0:1,80*std::pow(600.f,x));
+        if(name==S::fromUTF8("Särö")&&e.position.x>=box.getX()){put(2,hz(x));put(3,y);}
         if(id=="filter"||id=="wah"){put(id=="filter"?1:2,hz(x));put(id=="filter"?2:7,y);}
         if(pattern()){
             bool gate=id=="gate";int n=int(v[gate?2:1]),k=(gate?9:12)+std::min(n-1,int(n*x));

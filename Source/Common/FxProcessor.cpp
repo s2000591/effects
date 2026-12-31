@@ -99,7 +99,7 @@ FxProcessor::FxProcessor (PluginInfo i)
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", AudioChannelSet::stereo(), true)),
       info (std::move (i)),
-      apvts (*this, nullptr, "PARAMS", makeLayout (info))
+      apvts (*this, info.editor == PluginInfo::Editor::rain ? nullptr : &history, "PARAMS", makeLayout (info))
 {
     engine.init (info.defs);
     if (info.defs.size() > 1) pAlgo = apvts.getRawParameterValue ("algo");

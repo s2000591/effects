@@ -271,6 +271,23 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     algoAreaH = maxH;
     if (isRain()) setSize (1080,728);
     else setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    if(!isRain()){
+        for(auto* b:{&undo,&redo,&compare,&load,&save})addAndMakeVisible(*b);
+        undo.onClick=[this]{proc.history.undo();};
+        redo.onClick=[this]{proc.history.redo();};
+        load.onClick=[this]{preset(false);};
+        save.onClick=[this]{preset(true);};
+        compare.onClick=[this]{
+            MemoryBlock current;proc.getStateInformation(current);
+            if(other.getSize())proc.setStateInformation(other.getData(),int(other.getSize()));
+            other.swapWith(current);
+            comparing=!comparing;
+            compare.setButtonText(comparing?"B   /   Vaihda A":"A   /   Vaihda B");
+            updateMacroMarks(true);
+        };
+        compare.setTooltip(String::fromUTF8("Ensimmäinen painallus kopioi kaikki asetukset ja makrot B:hen. Paina uudelleen vertaillaksesi."));
+    }
+    proc.trace.drain([](auto){});
     addAndMakeVisible(scope);
     buildAlgo (proc.currentAlgo());
     startTimerHz (isRain() ? 30 : 10);
@@ -285,8 +302,46 @@ void FxEditor::step (int dir)
     if (auto* prm = proc.apvts.getParameter ("algo")) prm->setValueNotifyingHost (prm->convertTo0to1 ((float) a));
 }
 
+void FxEditor::preset(bool writing)
+{
+    auto extension="."+proc.getName().toLowerCase()+"fx";
+    chooser=std::make_unique<FileChooser>(writing?"Tallenna asetus":"Avaa asetus",File(),"*"+extension);
+    int flags=writing ? FileBrowserComponent::saveMode|FileBrowserComponent::warnAboutOverwriting
+                      : FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles;
+    chooser->launchAsync(flags,[safe=Component::SafePointer<FxEditor>(this),writing,extension](const FileChooser& chosen){
+        auto file=chosen.getResult();
+        if(!safe||file==File())return;
+        auto& fx=safe->proc;
+        if(writing){
+            if(!file.getFileName().endsWithIgnoreCase(extension)){
+                file=file.getSiblingFile(file.getFileName()+extension);
+                if(file.existsAsFile()){
+                    AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"Tiedosto on jo olemassa",file.getFullPathName());
+                    return;
+                }
+            }
+            MemoryBlock state;fx.getStateInformation(state);
+            if(auto xml=AudioProcessor::getXmlFromBinary(state.getData(),int(state.getSize()))){
+                xml->setAttribute("effect",fx.getName());
+                if(xml->writeTo(file))return;
+            }
+        }else if(auto xml=XmlDocument::parse(file)){
+            if(xml->hasTagName("PARAMS")&&xml->getStringAttribute("effect")==fx.getName()){
+                xml->removeAttribute("effect");
+                MemoryBlock state;AudioProcessor::copyXmlToBinary(*xml,state);
+                fx.setStateInformation(state.getData(),int(state.getSize()));
+                safe->updateMacroMarks(true);
+                return;
+            }
+        }
+        AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"Tarkista tiedosto ja plugin",file.getFullPathName());
+    });
+}
+
 void FxEditor::timerCallback()
 {
+    undo.setEnabled(proc.history.canUndo());
+    redo.setEnabled(proc.history.canRedo());
     const int a = proc.currentAlgo();
     if (a != shown) buildAlgo (a);
     updateMacroMarks (false);
@@ -360,7 +415,7 @@ void FxEditor::buildAlgo (int algo)
         scope.select(algo);
         algoAreaH=neededAlgoHeight(d);
         float scale=getWidth()/float(kW);
-        baseH=kHeader+kDesc+kGlobalH+algoAreaH+12+scope.height();
+        baseH=kHeader+kDesc+kGlobalH+algoAreaH+45+scope.height();
         setResizable(true,false);
         setResizeLimits(kW*2/3,baseH*2/3,kW*2,baseH*2);
         getConstrainer()->setFixedAspectRatio(double(kW)/baseH);
@@ -406,6 +461,12 @@ void FxEditor::resized()
 
     desc.setBounds (r.removeFromTop (kDesc).reduced (2, 4));
 
+    auto strip=r.removeFromTop(33).reduced(3,2);
+    undo.setBounds(strip.removeFromLeft(94).reduced(2,0));
+    redo.setBounds(strip.removeFromLeft(119).reduced(2,0));
+    compare.setBounds(strip.removeFromLeft(150).reduced(2,0));
+    save.setBounds(strip.removeFromRight(114).reduced(2,0));
+    load.setBounds(strip.removeFromRight(98).reduced(2,0));
     auto gb = r.removeFromTop (kGlobalH).reduced (0, 4);
     gGlobal.setBounds (gb);
     {

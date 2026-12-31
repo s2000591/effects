@@ -270,6 +270,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
     setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    proc.trace.drain([](auto){});
     addAndMakeVisible(scope);
     buildAlgo (proc.currentAlgo());
     startTimerHz (20);

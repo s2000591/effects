@@ -17,3 +17,11 @@ Kaiun ja Viiveen neljän sekunnin testipulssi on märkä algoritmi ilman jäädy
 Spektrit näyttävät viimeisen 4096 näytteen monosumman Hann-ikkunalla. Sivuketjun käyrä käyttää vasenta kanavaa. Vaakataso näyttää lähtösignaalin jaon keski- ja sivuenergiaan kolmella likimääräisellä kaistalla. Katon erillinen 4x-mittari mittaa tulon ennen vahvistusta ja lopullisen lähdön. Huiput kertyvät ikkunan ollessa auki. Klikkaus nollaa ne. Näyttö voi ohittaa näytteitä käyttöliittymän jäädessä jälkeen. Tarkista koko vienti erikseen.
 
 Äänisäie kirjoittaa rajattuun yhden tuottajan ja yhden lukijan puskuriin. Näyttö ei odota äänisäiettä. EffectTraceTest tarkistaa täyttymisen, laskurin kiertymisen, kanavien järjestyksen ja Puristimen paluun soolosta.
+
+## Vertailu ja erikoisnäkymät
+
+Kaiun, Viiveen ja Takaiskun ylärivin Vertaa kopioi ensimmäisellä painalluksella nykyiset asetukset toiseen muistipaikkaan. Seuraavat painallukset vaihtavat muistipaikkoja. Vertailu kestää ikkunan sulkemiseen. Tallenna ja Avaa käsittelevät yhden kokonaisen asetuksen makroineen. Kumoa ja Tee uudelleen koskevat parametrimuutoksia, eivät makron tallennuspaikkoja.
+
+Värin vasemman laidan pylväät näyttävät erillisen −6 dBFS testisinin perustaajuuden ja sitä seuraavat 11 harmonista. Suotimen kullanvärinen viiva kuvaa pienen testipulssin vastetta. Nämä eivät mittaa soivaa musiikkia. Vieressä näkyvät tulo- ja lähtöspektrit tulevat soivasta signaalista.
+
+Särön piste säätää kaistaa ja fokusta. Häiriön siirtolinjalla silmä sulkeutuu taajuuksien lähestyessä toisiaan. Säädä vastaanotinta vetämällä ja lähetintä Vaihto pohjassa. Silmä kertoo asetusten erosta, ei PLL-lukituksesta. Keinussa vasen ja oikea kanava näkyvät 20 millisekunnin ajalta. Silmukan hajoavassa silmukassa rengas seuraa nauhurin todellista sijaintia. Takaiskun viivat ovat käsivirityksen vertailukohtia. Ne eivät seuraa MIDIä.

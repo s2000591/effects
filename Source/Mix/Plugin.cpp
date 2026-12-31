@@ -214,6 +214,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
         int extra=kind==0?136:kind==1?168:83;
         setSize(kind==0?836:650,474+extra);
         addAndMakeVisible(detail);detail.setBounds(14,470,getWidth()-28,extra-9);
+        p.trace.drain([](auto){});
         p.trace.enabled=true;
         if(kind==0){
             addAndMakeVisible(sc);sc.setBounds(740,425,90,34);

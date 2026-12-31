@@ -72,6 +72,7 @@ public:
 
     std::atomic<float> displayBpm { 120.f };
     PluginInfo info;
+    juce::UndoManager history;
     juce::AudioProcessorValueTreeState apvts;
 
 private:
