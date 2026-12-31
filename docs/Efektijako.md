@@ -1,5 +1,6 @@
-# Efektien käyttö ja ylläpito · 0.9.1
+# Efektien käyttö ja ylläpito · 0.10.0
 
+[Teemat ja yhteisen editorin ylläpito](Editorit.md)
 ## Mistä aloitan?
 
 | Tarve | VST3-kansion nimi | Koodi | Mitä kannattaa kokeilla |

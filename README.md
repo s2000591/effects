@@ -1,5 +1,6 @@
-# Effects 0.9.1 · 22 VST3-efektiä
+# Effects 0.10.0 · 22 VST3-efektiä
 
+**[Teemat, skaalaus ja editorien testaus](docs/Editorit.md)**
 **[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
 
 | Käyttö | Pluginit |

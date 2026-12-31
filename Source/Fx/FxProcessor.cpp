@@ -26,7 +26,11 @@ String formatValue (const PSpec& p, float v)
     if (u == "st") return String (v, 1) + " st";
     if (u == "/s") return String (v, 0) + " /s";
     if (u == "dB") return sgn (String (v, 1)) + " dB";
-    if (u == "°") return sgn (String (v, 0)) + String::fromUTF8 ("°");
+    if (u == "°")
+    {
+        const auto degrees = std::lround (v);
+        return (bip && degrees > 0 ? "+" : "") + String (degrees) + String::fromUTF8 ("°");
+    }
     if (u.isNotEmpty()) return sgn (String (v, std::abs (v) < 10 ? 2 : (std::abs (v) < 100 ? 1 : 0))) + " " + String::fromUTF8 (p.unit.c_str());
     return sgn (String (v, 2));
 }
