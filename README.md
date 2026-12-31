@@ -39,6 +39,15 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
   - GRAVITY vetää kohti keskustaa, kaventaa stereokuvaa ja hidastaa uusia rakeita
     enintään oktaavin. Toistonopeus lukitaan rakeen syntyessä. Kaikilla rakeilla
     on yhteinen 256 äänen raja. Vanhat efektiasetukset toimivat uusien säätimien nolla-arvoilla.
+  - COLLIDE vaihtaa tavalliset rakeet kaksiulotteiseen törmäysmalliin.
+    Kuivat rakeet kimpoavat ja osuma korostaa ääntä hetkeksi. Keltainen rengas
+    merkitsee iskua. Kun kummankin ryhmän vettä on yli 14 %, 2–6 raetta
+    voi yhdistyä siniseksi pisaraksi. Ne liikkuvat yhdessä ja niiden taso
+    pienenee joukon koon mukaan. Jäätyminen, kuivuminen, salama, rakeiden
+    päättyminen tai BOND-ajan täyttyminen hajottaa pisaran. BOND on yläraja.
+    DROPS näyttää ryhmien määrän, CONTACTS ja SPLITS tapahtumat käynnistyksestä.
+    Malli tarkistaa lähinaapurit 200 kertaa sekunnissa. Kamera ei muuta
+    törmäyksiä. Lisärakeet (höyry ja salamat) eivät itse liimaudu.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -49,7 +58,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 58 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 60 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus

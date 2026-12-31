@@ -112,4 +112,25 @@ int main(){
     require(picture.ice[0]>.1f,"cycle ice");
     run(48000*9);
     require(!picture.ice[0] && picture.moisture[0]<.01f,"cycle dry");
+
+    rain.prepare(48000);
+    rain.p.collide=true;rain.p.bond=.12f;
+    for(auto& h:rain.p.h){h.size=440;h.spread=.55f;h.density=54;h.gain=.14f;}
+    run(72000);
+    require(picture.impacts && !picture.clusters && !picture.splits,"dry bounce");
+    rain.p.rain=1;rain.p.dry=4;
+    int peak=0;
+    for(int step=0;step<150;step++){
+        run(960);peak=std::max(peak,picture.clusters);
+        int sizes[128]{};
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            require(d.bond<128 && std::abs(d.x)<=1 && std::abs(d.y)<=1,"collision bounds");
+            if(d.bond>=0)require(++sizes[d.bond]<=6,"cluster capacity");
+        }
+    }
+    require(peak>0 && picture.splits>0,"wet coalescence");
+    rain.p.collide=false;
+    run(48000);
+    require(!picture.contact && !picture.clusters,"contact bypass");
 }

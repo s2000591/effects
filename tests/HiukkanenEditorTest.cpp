@@ -19,7 +19,7 @@ int main() {
     processor.prepareToPlay(48000,800);
     std::cerr<<"Opening editor, parameters: "<<processor.getParameters().size()<<std::endl;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
-    if(!editor || processor.getParameters().size()!=58) return 1;
+    if(!editor || processor.getParameters().size()!=60) return 1;
     auto& ui=static_cast<hiu::Editor&>(*editor);
     auto* preset=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("factory"));
     auto* view=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("view"));
@@ -32,6 +32,13 @@ int main() {
             preset->setSelectedId(tick==0?1:3,juce::sendNotificationSync);
         if(tick==500) view->setSelectedId(3,juce::sendNotificationSync);
         if(tick==550) view->setSelectedId(5,juce::sendNotificationSync);
+        if(tick==551){
+            auto* collide=dynamic_cast<juce::TextButton*>(ui.findChildWithID("collide"));
+            auto* bond=dynamic_cast<juce::Slider*>(ui.findChildWithID("bond"));
+            if(!collide || !bond || !collide->isVisible())return 19;
+            collide->setToggleState(true,juce::sendNotificationSync);
+            bond->setValue(.16,juce::sendNotificationSync);
+        }
         if(tick==560){
             for(int j=50;j<=52;j++){
                 auto* slider=dynamic_cast<juce::Slider*>(ui.findChildWithID("p"+juce::String(j)));
@@ -65,6 +72,8 @@ int main() {
             if(!save(ui,"Orbit-Expanded")) return 11;
             toggle->onClick();
         }
+        if(tick==559 && !save(ui,"Bounce"))return 20;
+        if(tick==640 && !save(ui,"Droplets"))return 21;
         if(tick==669){
             if(view->getText()!="Nebula" || !ui.hasGrains() || !save(ui,"Nebula")) return 12;
             auto* toggle=dynamic_cast<juce::TextButton*>(ui.findChildWithID("expand"));
@@ -87,5 +96,5 @@ int main() {
     if(!editor) return 8;
     editor.reset();
     processor.releaseResources();
-    std::cout<<"Hiukkanen editor: 58 parameters, five views, resize and reopen OK\n";
+    std::cout<<"Hiukkanen editor: 60 parameters, five views, resize and reopen OK\n";
 }
