@@ -47,4 +47,6 @@ Molempien ohjelmien poistumiskoodin pitää olla 0. Virhettä edeltävä rivi ke
 
 [Ensimmäisessä ajossa](https://github.com/s2000591/effects/actions/runs/52996003085) DSP-testit ja 12 insertin kuvakoe läpäistiin. Common-koe pysähtyi Sadekoneen parametrivertailuun. Sen ainoaa algoritmia ei pidä normalisoida nollalevyisellä valintavälillä. Korjattu koe lukee sen raaka-arvon ja tarkistaa algoritmin indeksin. Muiden parametrien vertailu pysyy täsmällisenä. Avaruuden kulmanäytön korjaukselle on lisäksi tarkistukset nollan molemmin puolin sekä positiivisille ja negatiivisille asteille.
 
-[Uusimman ajon tulos ja kuvapaketit](https://github.com/s2000591/effects/actions/workflows/build.yml?query=branch%3Akehitys%2Feffects-ui-0100) löytyvät kehityshaaran Build-ajosta. DAW-käsikoe on erillinen.
+[Uusinta-ajo b7d32dd](https://github.com/s2000591/effects/actions/runs/52996982715) läpäisi kaikki kahdeksan työtä. Linuxissa 7/7 DSP-testiä onnistui. Windowsissa molemmat kuvakokeet, neljän ryhmän käännökset, Hiukkasen renderöinti, MixHostTest ja 22 VST3-efektin paketointi onnistuivat. Kirjasto on lukittu versioon 1dc0df3.
+
+Kuvia syntyi 187, joista 91 on algoritmien omia näkymiä ja 96 vakioteemojen esimerkkejä. Otoksesta tarkistettiin muun muassa Sadekoneen makromerkinnät, Tulivuoren sivuvalinta ja Avaruuden 0°-näyttö. Varsinaista DAW-käsikoetta ei tehty.
