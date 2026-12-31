@@ -14,7 +14,7 @@ Kartta kattaa 2–16 tahtia nykyisen tempon ja tahtilajin perusteella. Ilman nii
 
 Nollaa ennen toistoa. Mittari seuraa hetkellistä (400 ms), lyhyttä (3 s) ja integroitua äänekkyyttä, näytehuippua ja interpoloitua huippua. Tavoiteviiva ei säädä ääntä. Historia näyttää kaksi viimeistä minuuttia. Mittaus kertyy käsitellyistä lohkoista myös toiston hypätessä.
 
-Katon oletus on näytehuippurajoitus. True peak -tiloissa kolmen peräkkäisen interpoloidun pisteen paraabeli tarkentaa huipun paikkaa myös näytevälin vaihtuessa. Valitse True peak 4x tai 8x. Ennakko pysyy noin kolmessa millisekunnissa. Interpolointi ja LUFS-portitus ovat arvioita, eivät sertifioituja. Tarkista valmis vienti erikseen. 48 kHz:n 12 kHz testissä (45°, +4 dB sisään, raja −1 dB, paluu 110 ms) FFmpegin ebur128 näytti vanhassa tilassa +2,0 ja 8x-tilassa −1,0 dBTP. Tämä ei mittaa havaittavaa säröä tai pumppausta.
+Katon oletus on näytehuippurajoitus. True peak -tiloissa kolmen peräkkäisen interpoloidun pisteen paraabeli tarkentaa huipun paikkaa myös näytevälin vaihtuessa. Valitse True peak 4x tai 8x. Ilmoitettu viive pysyy noin kolmessa millisekunnissa. 64 kertoimen interpolointisuodin vaihetta kohti ja ylimpien taajuuksien mukaan säätyvä lisävara (enintään 1,94 dB) vähentävät äkillisten katkosten ja laajakaistaisen kohinan ylityksiä. Erittäin kirkas materiaali voi siksi vaimentua hieman enemmän. Interpolointi ja LUFS-portitus ovat arvioita, eivät sertifioituja. Tarkista valmis vienti erikseen. 48 kHz:n 12 kHz testissä (45°, +4 dB sisään, raja −1 dB, paluu 110 ms) FFmpegin ebur128 näytti vanhassa tilassa +2,0 ja 8x-tilassa −1,0 dBTP. Tämä ei mittaa havaittavaa säröä tai pumppausta.
 
 ## Sivuketju ja vertailu
 
