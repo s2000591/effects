@@ -42,7 +42,14 @@ int main() {
         ui.refreshDisplay();
         if(tick==499 && !ui.hasGrains()){std::cerr<<"No active grains"<<std::endl;return 3;}
         if(tick==499 && !save(ui,"Cloud")) return 9;
-        if(tick==549 && !save(ui,"Orbit")) return 4;
+        if(tick==549){
+            if(!save(ui,"Orbit")) return 4;
+            auto* toggle=dynamic_cast<juce::TextButton*>(ui.findChildWithID("expand"));
+            if(!toggle || !toggle->onClick) return 10;
+            toggle->onClick();
+            if(!save(ui,"Orbit-Expanded")) return 11;
+            toggle->onClick();
+        }
         if(tick==899 && !save(ui,"Spectrum")) return 5;
     }
     if(!save(ui,"Weave")) return 6;

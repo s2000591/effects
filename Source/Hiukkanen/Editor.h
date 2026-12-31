@@ -251,11 +251,35 @@ private:
             return;
         }
         bool orbit=mode==3;
+        // Project concentric rings with a slight perspective tilt. The stereo
+        // offset stays fixed along each grain's arc, including reverse playback.
+        auto project=[=](int head,float phase,float pan){
+            float r=.31f+.185f*head;
+            float depth=-std::cos(phase)*r;
+            float scale=1.f/(1.f-.19f*depth);
+            float u=std::sin(phase)*r*scale;
+            return Point<float>(cx+.52f*w*u,cy+h*(.456f*depth*scale-.065f+.095f*u+.048f*pan));
+        };
         if(orbit) {
-            for(int j=1;j<=4;j++){
-                float rx=w*.116f*j,ry=h*.114f*j;
-                g.setColour(tint(j-1).withAlpha(.23f));
-                g.drawEllipse(cx-rx,cy-ry,2*rx,2*ry,1);
+            ColourGradient sky(ink(0x15313e),float(cx),float(cy),ink(0x060b12),cx+w*.52f,float(cy),true);
+            sky.addColour(.52,ink(0x0b1925));
+            g.setGradientFill(sky);
+            g.fillRoundedRectangle(bounds.expanded(18,0).toFloat(),5.f);
+            for(int j=0;j<4;j++){
+                auto col=tint(j);
+                Path ring;
+                for(int k=0;k<=128;k++){
+                    auto p=project(j,MathConstants<float>::twoPi*k/128.f,0.f);
+                    if(k==0) ring.startNewSubPath(p); else ring.lineTo(p);
+                    if(k%4==0){
+                        g.setColour(col.withAlpha(.42f));
+                        g.fillEllipse(p.x-1,p.y-1,2,2);
+                    }
+                }
+                g.setColour(col.withAlpha(.22f));
+                g.strokePath(ring,PathStrokeType(1.f));
+                auto p=project(j,MathConstants<float>::halfPi,0.f);
+                label(g,String::charToString("ABCD"[j]),{int(p.x)+4,int(p.y)-24,18,16},col);
             }
         } else {
             for(int j=-2;j<=2;j++){
@@ -271,28 +295,54 @@ private:
         label(g,orbit?"RADIUS = HEAD     /     ANGLE = GRAIN AGE     /     DIRECTION = PLAYBACK":
               "L                                      STEREO   /   PITCH (st)                                      R",
               field.withTop(bounds.getBottom()),muted);
-        for(int i=0;i<frame.count;i++) {
+        std::array<int,256> order{};
+        std::array<float,256> depth{};
+        const float turn=MathConstants<float>::twoPi;
+        for(int i=0;i<frame.count;++i){
+            order[i]=i;
+            if(orbit) depth[i]=-std::cos(turn*frame.dots[i].progress)*(.31f+.185f*frame.dots[i].head);
+        }
+        if(orbit) std::sort(order.begin(),order.begin()+frame.count,
+                           [&](int a,int b){return depth[a]<depth[b];});
+        Graphics::ScopedSaveState clip(g);
+        g.reduceClipRegion(bounds.expanded(20,3));
+        for(int n=0;n<frame.count;++n) {
+            const int i=order[n];
             const auto& d=frame.dots[i];
-            float pitch=12.f*std::log2(std::abs(d.speed));
-            float px=cx+d.pan*w*.5f,py=cy-std::clamp(pitch,-24.f,24.f)*h/48.f;
-            float dx=d.speed>0?1.f:-1.f,dy=0;
-            if(orbit) {
-                float a=dx*d.progress*MathConstants<float>::twoPi;
-                px=cx+std::sin(a)*(d.head+1)*w*.116f;
-                py=cy-std::cos(a)*(d.head+1)*h*.114f;
-                dy=dx*std::sin(a); dx*=std::cos(a);
-            }
-            float glow=std::sqrt(std::clamp(d.level,0.f,1.f));
-            float tail=5+48*d.duration, radius=2+4*glow;
+            float glow=std::min(1.f,1.8f*std::sqrt(std::clamp(d.level,0.f,1.f)));
+            if(glow<.015f) continue;
+            float dir=d.speed>0?1.f:-1.f;
+            float angle=dir*turn*d.progress;
+            float pitch=std::clamp(12.f*std::log2(std::abs(d.speed)),-24.f,24.f);
+            auto at=[&](float t){
+                if(orbit) return project(d.head,angle-dir*t*std::min(turn*d.progress,.32f+1.6f*d.duration),d.pan);
+                return Point<float>(cx+d.pan*w*.5f-dir*t*(12+135*d.duration),cy-pitch*h/48.f);
+            };
+            auto p=at(0.f), end=at(1.f);
+            float size=1.f+.42f*depth[i];
+            float light=glow*(.82f+.18f*depth[i]);
             auto col=tint(d.head);
-            g.setGradientFill(ColourGradient(col.withAlpha(glow),px,py,col.withAlpha(0.f),px-tail*dx,py-tail*dy,false));
-            g.drawLine(px,py,px-tail*dx,py-tail*dy,2);
-            for(int j=3;j>=1;j--){
-                float r=radius*j;
-                g.setColour(col.withAlpha(glow*(j==1?.83f:.1f)));
-                g.fillEllipse(px-r,py-r,2*r,2*r);
+            Path trail;
+            trail.startNewSubPath(p);
+            int steps=orbit?12:1;
+            for(int k=1;k<=steps;k++) trail.lineTo(at(float(k)/steps));
+            if(p.getDistanceFrom(end)>1.f){
+                for(int layer=1;layer>=0;--layer){
+                    g.setGradientFill(ColourGradient(col.withAlpha(light*(layer?.16f:.96f)),p.x,p.y,
+                                                      col.withAlpha(0.f),end.x,end.y,false));
+                    g.strokePath(trail,PathStrokeType(size*(layer?6.f:1.55f)));
+                }
             }
-            g.setColour(Colours::white.withAlpha(glow));g.fillEllipse(px-1,py-1,2,2);
+            float r=size*(2.2f+glow*2.f), halo=r*5.5f;
+            ColourGradient bloom(col.withAlpha(.82f*light),p.x,p.y,col.withAlpha(0.f),p.x+halo,p.y,true);
+            bloom.addColour(.22,col.withAlpha(.34f*light));
+            bloom.addColour(.56,col.withAlpha(.09f*light));
+            g.setGradientFill(bloom);
+            g.fillEllipse(p.x-halo,p.y-halo,2*halo,2*halo);
+            g.setColour(col.interpolatedWith(Colours::white,.34f).withAlpha(light));
+            g.fillEllipse(p.x-r,p.y-r,2*r,2*r);
+            g.setColour(Colours::white.withAlpha(glow));
+            g.fillEllipse(p.x-r*.52f,p.y-r*.52f,r*1.04f,r*1.04f);
         }
         if(!frame.count)
             label(g,frame.seconds<.01f?"Feed audio into the buffer before freezing":
@@ -309,7 +359,7 @@ public:
         addAndMakeVisible(fps); fps.addItemList({"15 fps","30 fps","60 fps"},1);
         fps.setSelectedId(2,dontSendNotification);
         fps.onChange=[this]{startTimerHz(15<<(fps.getSelectedId()-1));};
-        addAndMakeVisible(expand);
+        addAndMakeVisible(expand); expand.setComponentID("expand");
         expand.onClick=[this]{focus=!focus;expand.setButtonText(focus?"Controls":"Expand");choose(selected);};
         addAndMakeVisible(patch);
         patch.setTextWhenNothingSelected("Load preset...");
