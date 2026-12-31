@@ -10,7 +10,9 @@ Valinta säilyy käyttäjäkohtaisesti kyseiselle tuotteelle. **Set default** as
 |---|---|---|
 | Kaiku, Viive, Sadekone, Takaisku | A/B-tilojen tallennus ja haku, morffaus ja vaikutuksen merkinnät | Source/Common/FxEditor.cpp, MacroPanel |
 | Isku, Väri, Särö, Muotoilija, Keinu, Liike, Avaruus, Suodin, Tulivuori, Silmukka, Kudos, Häiriö | A/B-vertailu, kumous, tiedostopresetit, tuotekohtaiset näytöt ja sivut | Source/Fx/FxEditor.cpp, InsertPanel |
-| Hiukkanen, Punnus, Puristin, Spektriprassi, Vaakataso, Katto | Nykyiset erilliset editorit ennallaan | Tarkista kunkin oma kohde CMakeLists.txt:stä |
+| Hiukkanen, Punnus, Puristin, Spektriprassi, Vaakataso, Katto, Riivinrauta, Mastermittari, Peitto, Väistö, Leikkuri, Vertailu, Vaihemittari | Nykyiset erilliset editorit ennallaan | Tarkista kunkin oma kohde CMakeLists.txt:stä |
+
+Kokoelmassa on 29 tuotetta. Näistä 16 käyttää yhteistä teemakuorta ja 13 omaa editoria. Sadekoneen 16 hanan kartalla on oma asettelu ja tumma pohja. Kaiku, Viive ja Takaisku tarjoavat makron lisäksi kumouksen, vertailun ja tiedostopresetit. Muissa teemakuoren tuotteissa Inspector näyttää valitun algoritmin mittarit. Teeman vaihto ei käynnistä mittausta uudelleen.
 
 ## Mihin muutos kuuluu?
 
@@ -45,6 +47,8 @@ Molempien ohjelmien poistumiskoodin pitää olla 0. Virhettä edeltävä rivi ke
 
 ## Testihistoria
 
-[Ensimmäisessä ajossa](https://github.com/s2000591/effects/actions/runs/52996003085) DSP-testit ja 12 insertin kuvakoe läpäistiin. Common-koe pysähtyi Sadekoneen parametrivertailuun. Sen ainoaa algoritmia ei pidä normalisoida nollalevyisellä valintavälillä. Korjattu koe lukee sen raaka-arvon ja tarkistaa algoritmin indeksin. Muiden parametrien vertailu pysyy täsmällisenä. Avaruuden kulmanäytön korjaukselle on lisäksi tarkistukset nollan molemmin puolin sekä positiivisille ja negatiivisille asteille.
+[Ensimmäisessä ajossa](https://github.com/s2000591/effects/actions/runs/52996003085) DSP-testit ja 12 insertin kuvakoe läpäistiin. Common-koe pysähtyi Sadekoneen parametrivertailuun. Sen ainoaa algoritmia ei pidä normalisoida nollalevyisellä valintavälillä. Ensimmäinen korjaus luki raaka-arvon. Yhdistetyssä versiossa yhden algoritmin tuotteilla ei ole algo-valitsinta. Koe tarkistaa tämän sekä algoritmin indeksin. Muiden parametrien vertailu pysyy täsmällisenä. Avaruuden kulmanäytön korjaukselle on lisäksi tarkistukset nollan molemmin puolin sekä positiivisille ja negatiivisille asteille.
 
-[Uusimman ajon tulos ja kuvapaketit](https://github.com/s2000591/effects/actions/workflows/build.yml?query=branch%3Akehitys%2Feffects-ui-0100) löytyvät kehityshaaran Build-ajosta. DAW-käsikoe on erillinen.
+[Teemahaaran tulos ja kuvapaketit](https://github.com/s2000591/effects/actions/workflows/build.yml?query=branch%3Akehitys%2Feffects-ui-0100) löytyvät kehityshaaran Build-ajosta. DAW-käsikoe on erillinen.
+
+[Yhdistetyn kokoelman testit ja kuvapaketit](https://github.com/s2000591/effects/actions/workflows/build.yml?query=branch%3Amain) ovat päähaaran Build-ajossa.

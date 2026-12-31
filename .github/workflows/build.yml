@@ -9,6 +9,41 @@ permissions:
   contents: write
 
 jobs:
+  retest:
+    if: github.ref != 'refs/heads/main' && startsWith(github.event.head_commit.message, 'QA-uusinta ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        name: Require identical plugin and AudioProbe build inputs on this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          [[ "$MESSAGE" =~ ^QA-uusinta\ ([0-9]+)($|[[:space:]]) ]]
+          id="${BASH_REMATCH[1]}"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+          jq -e --arg branch "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" \
+            '.head_branch == $branch and .head_repository.full_name == $repo and .event == "push" and .path == ".github/workflows/build.yml"' <<< "$run"
+          sha=$(jq -r '.head_sha' <<< "$run")
+          git merge-base --is-ancestor "$sha" HEAD
+          git diff --exit-code "$sha" HEAD -- CMakeLists.txt Source tests tools .gitmodules
+          old=$(git rev-parse "$sha:lib/kirjasto")
+          git -C lib/kirjasto diff --exit-code "$old" HEAD -- include tests tools/qa/Probe.cpp tools/qa/CMakeLists.txt
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   dsp:
     runs-on: ubuntu-latest
     steps:
@@ -18,6 +53,12 @@ jobs:
       - run: cmake -B dsp -DFX_DSP_ONLY=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build dsp --parallel 2
       - run: ctest --test-dir dsp --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DSP-reports
+          path: dsp/Testing/Temporary/LastTest.log
+
   editor:
     runs-on: windows-latest
     strategy:
@@ -37,11 +78,13 @@ jobs:
           name: Views-${{ matrix.tool }}
           path: "*.png"
           if-no-files-found: error
+
   windows:
+    if: github.ref == 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'QA-uusinta ')
     strategy:
       fail-fast: false
       matrix:
-        group: [Space, Mix, Colour, Motion]
+        group: [Space, Mix, Colour, Motion, Tutka]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -74,8 +117,8 @@ jobs:
           foreach ($plugin in Get-Content build/${{ matrix.group }}.txt) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
-      - name: Test Auto Gain and state recall in the built VST3 plugins
-        if: matrix.group == 'Mix'
+      - name: Test audio, sidechains and state recall in the built VST3 plugins
+        if: matrix.group == 'Mix' || matrix.group == 'Tutka'
         shell: pwsh
         run: ./build/MixHostTest_artefacts/Release/MixHostTest.exe (Resolve-Path dist).Path
       - uses: actions/upload-artifact@v4
@@ -85,8 +128,95 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+  probe:
+    if: github.ref == 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'QA-uusinta ')
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON
+      - run: cmake --build build --config Release --target AudioProbe --parallel 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioProbe
+          path: build/lib/kirjasto/tools/qa/AudioProbe_artefacts/Release/AudioProbe.exe
+          if-no-files-found: error
+          retention-days: 2
+
+  qa:
+    needs: [probe, windows, retest]
+    if: ${{ !cancelled() && (needs.probe.result == 'success' || needs.retest.result == 'success') }}
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      BINARY_SHA: ${{ needs.retest.outputs.sha || github.sha }}
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [Space, Mix, Colour, Motion, Tutka]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - name: Wait for artifacts if the selected build is still running
+        if: needs.retest.result == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ needs.retest.outputs.run }}
+          GROUP: Group-${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN"
+          for i in {1..50}; do
+            names=$(gh api "$api/artifacts?per_page=100" --jq '.artifacts[] | select(.expired==false) | .name')
+            if grep -Fqx "$GROUP" <<< "$names" && grep -Fqx AudioProbe <<< "$names"; then exit 0; fi
+            if [[ $(gh api "$api" --jq '.status') == completed ]]; then break; fi
+            sleep 20
+          done
+          echo "Missing $GROUP or AudioProbe in $SOURCE_RUN" >&2
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.retest.outputs.run || github.run_id }}
+          name: AudioProbe
+          path: tools-bin
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.retest.outputs.run || github.run_id }}
+          name: Group-${{ matrix.group }}
+          path: dist
+      - name: Fetch and verify pluginval 1.0.4
+        run: ./lib/kirjasto/tools/qa/pluginval.ps1 -Destination tools-bin
+      - name: Validate every bundle and measure audio
+        shell: pwsh
+        run: |
+          $env:OPENBLAS_NUM_THREADS = "1"
+          python lib/kirjasto/tools/qa/run.py --pluginval tools-bin/pluginval.exe --probe tools-bin/AudioProbe.exe --dir dist --out reports --deep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: QA-${{ matrix.group }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
+
   package:
-    needs: [windows, dsp, editor]
+    needs: [windows, dsp, editor, qa]
+    if: ${{ !cancelled() && needs.editor.result == 'success' && needs.windows.result == 'success' && needs.dsp.result == 'success' && needs.qa.result == 'success' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +227,7 @@ jobs:
           path: dist
       - shell: pwsh
         run: |
-          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 22) { throw "Incomplete plugin set" }
+          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 29) { throw "Incomplete plugin set" }
           Copy-Item README.md dist/
           Copy-Item -Recurse docs dist/
       - uses: actions/upload-artifact@v4

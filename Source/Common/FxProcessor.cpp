@@ -35,7 +35,7 @@ AudioProcessorValueTreeState::ParameterLayout FxProcessor::makeLayout (const Plu
     AudioProcessorValueTreeState::ParameterLayout L;
     StringArray names;
     for (auto& d : info.defs) names.add (String::fromUTF8 (d.name.c_str()));
-    L.add (std::make_unique<AudioParameterChoice> (ParameterID { "algo", 1 }, "Algoritmi", names, 0));
+    if (names.size() > 1) L.add (std::make_unique<AudioParameterChoice> (ParameterID { "algo", 1 }, "Algoritmi", names, 0));
 
     auto pct = [] (float v, int) { return String (std::lround (v * 100.0f)) + " %"; };
     auto hz = [] (float v, int) { return v < 1000.0f ? String (v, 0) + " Hz" : String (v * 0.001f, 1) + " kHz"; };
@@ -99,10 +99,10 @@ FxProcessor::FxProcessor (PluginInfo i)
     : AudioProcessor (BusesProperties().withInput ("Input", AudioChannelSet::stereo(), true)
                                        .withOutput ("Output", AudioChannelSet::stereo(), true)),
       info (std::move (i)),
-      apvts (*this, nullptr, "PARAMS", makeLayout (info))
+      apvts (*this, info.editor == PluginInfo::Editor::rain ? nullptr : &history, "PARAMS", makeLayout (info))
 {
     engine.init (info.defs);
-    pAlgo = apvts.getRawParameterValue ("algo");
+    if (info.defs.size() > 1) pAlgo = apvts.getRawParameterValue ("algo");
     for (auto& d : info.defs)
     {
         std::vector<std::atomic<float>*> v;
@@ -121,7 +121,7 @@ bool FxProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void FxProcessor::prepareToPlay (double sampleRate, int)
 {
-    Globals g; g.algo = (int) pAlgo->load();
+    Globals g; g.algo = currentAlgo();
     engine.setGlobals (g);
     engine.prepare (sampleRate);
     safety.prepare (sampleRate);
@@ -136,7 +136,7 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     if (getTotalNumInputChannels() == 1) buffer.copyFrom (1, 0, buffer, 0, 0, n);
 
     Globals g;
-    g.algo = jlimit (0, (int) info.defs.size() - 1, (int) pAlgo->load());
+    g.algo = jlimit (0, (int) info.defs.size() - 1, currentAlgo());
     g.mix = raw ("mix");
     g.preMs = info.predelay ? raw ("pre") : 0.0f;
     g.locut = raw ("locut"); g.hicut = raw ("hicut");
@@ -168,6 +168,8 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     // Render up to each event so an attack never retunes samples earlier in the block.
+    displayBpm.store(float(bpm > 0 ? bpm : 120.0),std::memory_order_relaxed);
+    trace.begin(L,R,n);
     int cursor = 0;
     for (const auto meta : midi)
     {
@@ -182,6 +184,7 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         else for (int k = 0; k < 128; ++k) engine.noteOff (k);
     }
     if (cursor < n) engine.process (L + cursor, R + cursor, n - cursor, bpm);
+    trace.end(L,R);
     midi.clear();
     safety.process (L, R, n);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear (ch, 0, n);

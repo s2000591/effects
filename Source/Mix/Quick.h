@@ -18,9 +18,9 @@ public:
         blend=mix;
         level=gain;
     }
-    void process(float& l,float& r,bool enabled,bool difference) {
+    void process(float& l,float& r,bool enabled,bool difference,bool external=false,float sl=0,float srgt=0) {
         const float dl=l,dr=r;
-        compressor.process(l,r);
+        if(external)compressor.processSc(l,r,sl,srgt);else compressor.process(l,r);
         const float factor=compensation.process(dl,dr,l,r,enabled);
         if(difference) {
             l=dl-l; r=dr-r;
