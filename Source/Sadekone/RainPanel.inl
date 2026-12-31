@@ -71,10 +71,14 @@ void FxEditor::refreshRain()
     next[25]=read ("sync"); next[26]=read ("div"); next[27]=proc.displayBpm.load();
     next[28]=(float) proc.getSampleRate(); next[29]=read ("freeze");
     int focus=-1;
-    auto hovered=[](Ctrl& c){ return c.main()->isMouseOverOrDragging (true) || c.label.isMouseOver(); };
+    const auto mouse=getMouseXYRelative();
+    auto hovered=[mouse](Ctrl& c){
+        return c.main()->getBounds().contains (mouse) || c.label.getBounds().contains (mouse)
+            || (c.slider && c.slider->isMouseButtonDown());
+    };
     for (int i=0;i<25;++i) if (hovered (*algoCtrls[(size_t)i])) focus=i;
     for (int i=0;i<(int)globals.size();++i) if (hovered (*globals[(size_t)i])) focus=25+i;
-    auto mouse=getMouseXYRelative();
+
     const int cursor=Rectangle<int>(12,50,728,210).contains (mouse) ? mouse.x : -1;
     if (next==rainValues && cursor==rainCursor && focus==rainFocus && rainMacro==shownMacroOn && rainMask==shownMask) return;
     rainValues=next; rainCursor=cursor; rainFocus=focus; rainMacro=shownMacroOn; rainMask=shownMask;
@@ -87,6 +91,7 @@ void FxEditor::refreshRain()
             || (i>17 && !next[17]) || (i==18 && next[24]>.5f);
         c.main()->setEnabled (!locked && !idle);
         c.main()->setAlpha (idle ? .39f : 1.f);
+        if (i==0) c.label.setText (next[25]>.5f ? String ("Aika / jako") : String ("Aika"),dontSendNotification);
         if (c.slider)
         {
             auto& props=c.slider->getProperties();
@@ -205,7 +210,19 @@ void FxEditor::paintRain (Graphics& g)
         g.drawFittedText (tip,762,410,290,70,Justification::topLeft,4);
     }
     card ({748,610,320,106},slate);
-    txt ("SIGNAALITIE",762,615,290,20,sky,12,true);
+    txt ("SIGNAALITIE",762,615,165,20,sky,12,true);
+    // Relative return gain per pass, before feedback tone and soft clipping.
+    if (!p[29])
+    {
+        float gain=1.f;
+        for (int i=0;i<8;++i)
+        {
+            const float h=jmin (18.f,12.f*gain);
+            g.setColour (gold);
+            g.fillRect (948.f+13.f*i,633.f-h,8.f,h);
+            gain*=p[5];
+        }
+    }
     txt (p[29] ? String ("Jäädytys   /   tulo suljettu") :
          (p[17]==2 ? "Kampa  →  Viive  →  Ulos" : p[17]==1 ? "Viive + Kampa  →  Ulos" : "Viive  →  Ulos    /    Kampa ohi"),762,637,292,25,ink,16,true);
     txt ("Paluu  "+String(p[5]*100.f,0)+" %    /    "+String(p[7],1)+" st kierroksella",762,668,290,19,gold);
