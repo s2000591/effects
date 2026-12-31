@@ -5,7 +5,7 @@
 | Tarve | VST3-kansion nimi | Koodi | Mitä kannattaa kokeilla |
 |---|---|---|---|
 | Jälkikaiku | Kaiku | Kai1 | Kaikki 20 kaikua yhdessä. Spektrikaiussa kolme leveyskaistaa, Parvikaiussa oma 12 pisteen käyrä, Kuorokaiussa jäädytys ja Viritetyssä viritys. |
-| Toistot | Viive | Vii1 | 12 viivettä. Ilmakehä löytyy myös Kaiusta, jotta kummankin vanhat projektit toimivat. |
+| Toistot | Viive | Vii1 | 12 viivettä. Ilmakehä löytyy myös Kaiusta. |
 | Monihanaviive | Sadekone | Sad1 | 16 hanan sävelkorkeudet ja rytmit, kampa, palaute ja makro. |
 | Soivat materiaalit | Takaisku | Tks1 | Viisi alkuperäistä palautemallia sekä Moodiresonaattori, Kielipari, Sointukielet ja Pakkovire. |
 | Neljä raepäätä | Hiukkanen | Hiu1 | Tallenna ensin ääntä. Kokeile jäädytystä ja MIDI-sointua. |
@@ -40,39 +40,12 @@ Uusissa 12 insertissä Mix on lineaarinen. Yleiset leikkaukset ja leveys koskeva
 
 Ensimmäinen A/B-painallus kopioi nykyiset säädöt toiseen vertailutilaan. Muokkaa ja vaihda takaisin. Vertailumuisti on editorin avaamisen ajan käytössä. Avaa ja Tallenna käsittelevät yhden pluginin XML-asetuksia. Tiedostoon ja DAW-projektiin tallentuvat parametrit, äänipuskurit jäävät ulkopuolelle. A/B-vaihto ja asetusten lataus tyhjentävät kumoamishistorian. Oletukset palauttaa vain valitun algoritmin.
 
-## Vanhojen projektien siirto
-
-Säilytä vanhat binäärit ja tee koersiirto projektin kopiolla. Valitse uusi efekti toiselle raidalle, sovi tasot, siirrä säädöt ja piirrä automaatio uudelleen. Uudet tunnisteet estävät vanhan automaation ohjautumisen vieraisiin parametreihin. Sama nimi voi tarkoittaa kahta eri VST3-tunnistetta. Älä pura Vari-, Keinu- tai Liike-kansioita vanhojen päälle.
-
-| Lähde | Vanha sisältö | Kohde |
-|---|---|---|
-| newstuff Liike Lii1 | Flanger | Keinu |
-| Lii1 | Trancegate, Pumppu | Liike Lii9 |
-| Lii1 | Kompressori, Transientti, Kaaosmodulaattori | Punnuksen Pika, Isku, Suodin |
-| newstuff Outo Out1 | Pakkaus, Modeemi, Logiikka | Häiriö |
-| Out1 | Hajoava silmukka | Silmukka |
-| Out1 | Elämä, Varjo, Kuiskaaja, Spektrimorph | Kudos |
-| Out1 | Kiertorata, Binauraali | Avaruus |
-| Out1 | Pakkovire, Muotoilija, Lo-fi-suodin | Takaisku, Muotoilija, Suodin |
-| effects Väri Var1 | Studiomallit, pedaalit, taittaja ja muotoilija, murska | Väri, Särö, Muotoilija, Häiriö |
-| effects Keinu Kei1 | Modulaatiot ja siirto, autowah, portti, kiertorata, moodit | Keinu, Suodin, Liike, Avaruus, Takaisku |
-| effects Oudot Oud1 | Raepilvi ja -sirpale, venytys, hajoava | Silmukka. Lyhyt ja terävä Raepilvi kattaa sirpalekäytön. |
-| Oud1 | Raerytmi, sointukielet, tulivuori | Liike, Takaisku, Tulivuori |
-| Oud1 | Kuiskaaja, Varjo, Elämä, Modeemi | Kolme ensimmäistä Kudokseen, Modeemi Häiriöön |
-
-Viisi aiempaa pluginia saa erilliseen käännöshakemistoon. Niiden valmistajakoodi on S2k5 ja tunnisteet yllä. Säilytä myös alkuperäiset versiot, sillä kirjaston versio voi muuttaa sointia. Takaiskun laajentunut valintalista voi vaikuttaa normalisoituun automaatioon. Tarkista erityisesti automaatiot ja tallennetut makrot.
-
-~~~sh
-cmake -S . -B legacy -DFX_LEGACY_ONLY=ON
-cmake --build legacy --config Release
-~~~
-
 ## Mihin uusi algoritmi kuuluu?
 
 1. Ylläpidä DSP-luokkaa ja sen JUCE-riippumatonta testiä kirjasto-repossa. Päivitä alirepon kiinnitys tarkoituksella ja tarkista uudet riippuvuudet puhtaassa kloonissa.
 2. Syntikkaan upotettava Efektiketju ja EfektiPaneeli kuuluvat kirjastoon. Neljä vaihtuvaa säädintä on tämän paneelin sopimus. Pidä tunnukset ja järjestys pysyvinä ja lisää uudet vaihtoehdot loppuun.
-3. Tee itsenäinen VST3 effects-repoon. Aloita käyttötarkoituksesta ja käytä suoraan luokan parametreja. Uudet insertit löytyvät Source/Studio/Collection.cpp:stä. Source/Fx sisältää niiden moottorin, editorin ja viivekompensaation. Source/Liike ja Source/Outo säilyttävät vanhat määrittelyt, joita käytetään tunnuksen perusteella myös uusissa tuotteissa.
-4. Source/Common kuuluu Kaiulle, Viiveelle, Sadekoneelle ja Takaiskulle. Common ja Fx määrittelevät eri versiot samoista fxp-tyypeistä. Pidä ne erillisissä linkityskohteissa. Common/BankAlgos.h sekä vanhat Vari-, Keinu- ja Oudot-kansiot palvelevat vain yhteensopivuutta ja testejä.
+3. Tee itsenäinen VST3 effects-repoon. Aloita käyttötarkoituksesta ja käytä suoraan luokan parametreja. Uudet insertit löytyvät Source/Studio/Collection.cpp:stä. Source/Fx sisältää niiden moottorin, editorin ja viivekompensaation. Source/Studio/Modulation.h ja Transforms.h määrittelevät itsenäisesti kutsuttavat algoritmit. Kokoa jokainen tuote omista algoritmeistaan Collection.cpp:ssä.
+4. Source/Common kuuluu Kaiulle, Viiveelle, Sadekoneelle ja Takaiskulle. Common ja Fx määrittelevät eri versiot samoista fxp-tyypeistä. Pidä ne erillisissä linkityskohteissa.
 5. Lisää uusi tuote CMake-kohteeksi ja yhteen package_group-ryhmään. Päivitä määrä CMake- ja Windows-tarkistuksiin, koodi yllä olevaan taulukkoon ja testit. Säilytä parametrien tunnukset ja automaation asteikot. Tee rikkovalle muutokselle uusi plugin-koodi.
 6. Newstuffiin kuuluvat instrumentit. Sisäiset soittimen efektit ovat sallittuja. Pidä itsenäiset efektit, niiden editorit ja jakelupaketit effects-repossa.
 

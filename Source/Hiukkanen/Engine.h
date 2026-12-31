@@ -20,12 +20,28 @@ struct Params {
     float mix=.6f, feedback=0, root=60, wear=0, bpm=120;
     int rule=90;
     float temp=0,vapour=0,bolt=0,gravity=0;
-    bool cycle=false;
+    bool cycle=false,collide=false;
+    float bond=.18f;
+    float charge=0,field=0;
     std::array<float,4> pan{};
     float rain=0,wind=0,dry=3;
 };
 class Engine {
+    struct Body {
+        float x=0,y=0,vx=0,vy=0,hit=0,cool=0;
+        float left=0,right=0,targetL=0,targetR=0;
+        int bond=-1,sign=1,peer=-1;
+    };
+    struct Cluster {
+        int n=0;
+        float x=0,y=0,vx=0,vy=0,life=0;
+        bool breakUp=false;
+    };
+    std::array<Cluster,128> clusters{};
+    unsigned impacts=0,splits=0;
+    float contact=0;
     struct Grain {
+        Body body{};
         int left=0, length=0, head=0, kind=0;
         double pos=0, step=1;
         float l=0,r=0;
@@ -80,6 +96,163 @@ class Engine {
             if(note<0)return;
         }
         burst(i,note,gain,false,kind,side);
+    }
+    unsigned polarity=0,discharges=0;
+    float potential=0,refractory=0;
+    Display::Arc arc{};
+    // Local soft-core force, followed by a velocity rotation perpendicular
+    // to the field. The latter preserves speed for either sign of charge.
+    void fields(){
+        constexpr float dt=.005f;
+        arc.light=std::max(0.f,arc.light-dt*4.5f);
+        refractory=std::max(0.f,refractory-dt);
+        if(!p.collide || (p.charge==0 && p.field==0)){
+            potential=0;arc.light=0;return;
+        }
+        float angle=dt*18*p.field, cs=std::cos(angle),sn=std::sin(angle);
+        int cells[100]{};
+        float work=0,best=0;
+        int from=-1,to=-1;
+        for(int i=0;i<256;++i){
+            auto& g=pool[i]; auto& b=g.body;
+            b.peer=-1;
+            if(!g.left || g.kind || !p.h[g.head].enabled || b.bond>=0 || motion[g.head].ice>.5f)continue;
+            float dx=b.vx;
+            b.vx=cs*dx-sn*b.sign*b.vy;
+            b.vy=sn*b.sign*dx+cs*b.vy;
+            if(!p.charge)continue;
+            int cell=11+int((b.x+1)*4)+10*int((b.y+1)*4);
+            float rr=.25f*.25f;
+            for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+                int k=cells[cell+10*y+x]-1;
+                if(k<0)continue;
+                auto& a=pool[k].body;
+                float r=(b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y);
+                if(r<rr){rr=r;b.peer=k;}
+            }
+            cells[cell]=i+1;
+            if(b.peer<0)continue;
+            auto& a=pool[b.peer].body;
+            float x=b.x-a.x,y=b.y-a.y;
+            float closeness=1-16*rr;
+            float kick=dt*4*p.charge*b.sign*a.sign*closeness/(rr+.004f);
+            b.vx+=x*kick;b.vy+=y*kick;a.vx-=x*kick;a.vy-=y*kick;
+            if(b.sign!=a.sign){
+                float friction=closeness*std::min(5.f,std::abs(a.vx-b.vx)+std::abs(a.vy-b.vy));
+                work+=friction;
+                if(friction>best){best=friction;from=i;to=b.peer;}
+            }
+        }
+        for(auto& g:pool) if(g.left && !g.kind){
+            auto& b=g.body;
+            b.vx=std::clamp(b.vx,-9.f,9.f);b.vy=std::clamp(b.vy,-9.f,9.f);
+        }
+        if(!p.charge)potential=0;
+        else if(!refractory)
+            potential=std::clamp(potential+dt*(p.charge*std::min(3.2f,.17f*work)-.14f),0.f,1.f);
+        if(from<0 || potential<1.f)return;
+        auto& a=pool[from]; auto& b=pool[to];
+        arc={a.body.x,a.body.y,b.body.x,b.body.y,1};
+        ++discharges;potential=0;refractory=.24f;
+        motion[a.head].flash=motion[b.head].flash=1;
+        fragment(a.head,2,.42f,-.91f);fragment(b.head,3,.42f,.91f);
+    }
+    void collisions(){
+        constexpr float dt=.005f;
+        // Rebuild membership from live voices. A recycled voice has a fresh Body.
+        for(auto& c:clusters){
+            c.n=0; c.life-=dt; c.breakUp=false;
+        }
+        for(auto& g:pool){
+            auto& b=g.body;
+            if(!g.left || !p.h[g.head].enabled || g.kind){b.bond=-1;continue;}
+            if(b.bond>=0){
+                auto& c=clusters[b.bond];
+                ++c.n;
+                c.breakUp|=motion[g.head].flash>.96f || motion[g.head].water<.06f;
+            }
+        }
+        for(auto& c:clusters) if(c.n){
+            if(c.breakUp || c.life<=0 || c.n<2){++splits;c.breakUp=true;}
+            c.x=std::clamp(c.x+dt*c.vx,-.96f,.96f);
+            c.vy+=dt*2.f;
+            c.y=std::clamp(c.y+dt*c.vy,-.91f,.91f);
+        }
+        // One representative per spatial cell. At most nine probes per voice.
+        std::array<int,18*18> cells{};
+        int freeSlot=0;
+        for(int i=0;i<256;++i){
+            auto& g=pool[i]; auto& b=g.body;
+            if(!g.left || g.kind || !p.h[g.head].enabled)continue;
+            b.hit=std::max(0.f,b.hit-dt*9);b.cool=std::max(0.f,b.cool-dt);
+            if(b.bond>=0){
+                auto& c=clusters[b.bond];
+                if(c.breakUp){
+                    float a=2.4f*i;
+                    b.vx=c.vx+3.6f*std::cos(a);b.vy=c.vy+3.6f*std::sin(a);
+                    b.bond=-1;b.cool=.06f;b.hit=1;
+                }else{b.x=c.x;b.y=c.y;b.vx=c.vx;b.vy=c.vy;}
+            }
+            if(b.bond<0){
+                float dtFree=dt*std::max(0.f,1-1.6f*motion[g.head].ice);
+                b.vx+=dtFree*(3*motion[g.head].pan-1.5f*b.vx-2*b.x);
+                b.vy+=dtFree*(-2*b.y-b.vy);
+                b.x+=dtFree*b.vx;b.y+=dtFree*b.vy;
+                if(std::abs(b.x)>.98f){b.x=std::copysign(.98f,b.x);b.vx*=-.75f;}
+                if(std::abs(b.y)>.95f){b.y=std::copysign(.95f,b.y);b.vy*=-.75f;}
+            }
+            if(b.cool>0 || motion[g.head].ice>.5f)continue;
+            int cell=19+int((b.x+1)*8)+18*int((b.y+1)*8);
+            int best=-1;float dist=.125f*.125f;
+            for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+                int k=cells[cell+dy*18+dx]-1;
+                if(k<0)continue;
+                auto& other=pool[k].body;
+                if(other.cool>0 || (b.bond>=0 && other.bond>=0))continue;
+                float r=(b.x-other.x)*(b.x-other.x)+(b.y-other.y)*(b.y-other.y);
+                if(r<dist){dist=r;best=k;}
+            }
+            if(best>=0){
+                auto& a=pool[best].body;
+                auto& ma=motion[pool[best].head];auto& mb=motion[g.head];
+                bool sticky=std::min(ma.water,mb.water)>.14f && std::max(ma.flash,mb.flash)<.65f;
+                int id=std::max(a.bond,b.bond);
+                if(sticky && id<0){
+                    while(freeSlot<128 && clusters[freeSlot].n)++freeSlot;
+                    if(freeSlot<128){
+                        id=freeSlot++;
+                        clusters[id]={1,a.x,a.y,a.vx,a.vy,p.bond,false};
+                        a.bond=id;
+                    }
+                }
+                if(sticky && id>=0 && clusters[id].n<6){
+                    auto& c=clusters[id];auto& newcomer=a.bond<0?a:b;
+                    float f=1.f/++c.n;
+                    c.x+=(newcomer.x-c.x)*f;c.y+=(newcomer.y-c.y)*f;
+                    c.vx+=(newcomer.vx-c.vx)*f;c.vy+=(newcomer.vy-c.vy)*f;
+                    newcomer.bond=id;
+                    a.hit=b.hit=.6f;++impacts;
+                }else if(id<0){
+                    float len=std::sqrt(dist),nx=len>.0001f?(b.x-a.x)/len:1.f,ny=len>.0001f?(b.y-a.y)/len:0.f;
+                    float closing=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+                    float shove=std::max(.65f,.91f*closing);
+                    a.vx-=nx*shove;a.vy-=ny*shove;b.vx+=nx*shove;b.vy+=ny*shove;
+                    a.cool=b.cool=.045f;a.hit=b.hit=1;++impacts;
+                }
+            }
+            cells[cell]=i+1;
+        }
+        for(auto& g:pool)if(g.left && !g.kind){
+            auto& b=g.body;
+            float gain=std::sqrt(.5f*(g.l*g.l+g.r*g.r))*(1+.25f*b.hit);
+            float pan=b.x;
+            if(b.bond>=0){
+                const auto& c=clusters[b.bond];
+                pan=b.x=c.x;b.y=c.y;
+                gain*=1.f/std::sqrt(float(c.n));
+            }
+            b.targetL=gain*std::sqrt(1-pan);b.targetR=gain*std::sqrt(1+pan);
+        }
     }
     void physics(){
         constexpr float dt=.005f;
@@ -151,6 +324,8 @@ class Engine {
             m.x+=dt*m.v;
             if(std::abs(m.x)+std::abs(m.v)<1.e-6f && !p.wind) m.x=m.v=0;
         }
+        fields();
+        if(p.collide) collisions();
     }
     void burst(int i, int note, float vel, bool backwards,int kind=0,float side=0) {
         const auto& h=p.h[i];
@@ -176,6 +351,13 @@ class Engine {
             float pan=kind?side:h.spread*(2*random()-1);
             if(!kind) pan*=1.f-.9f*p.gravity;
             g.l=vel*std::sqrt(1-pan); g.r=vel*std::sqrt(1+pan);
+            auto& b=g.body;b={};
+            b.left=b.targetL=g.l;b.right=b.targetR=g.r;
+            if(!kind)b.sign=(polarity++ & 1u)?-1:1;
+            b.x=pan*.94f;
+            b.y=std::clamp(-h.tune/40.f+.24f*std::sin(gust+i*2.f+pan*3),-.85f,.85f);
+            b.vx=(backwards?-1.f:1.f)*1.6f-2*pan;
+            b.vy=1.6f*std::cos(gust+3*pan+i);
             break;
         }
     }
@@ -212,6 +394,9 @@ public:
         for(int i=0;i<4;i++) if(mask&(1<<i)) launch(i);
     }
     void capture(Display& d) const noexcept {
+        d.potential=potential;d.arc=arc;d.discharges=discharges;
+        d.contact=contact;d.impacts=impacts;d.splits=splits;d.clusters=0;
+        if(p.collide) for(auto& c:clusters) if(c.n>1&&!c.breakUp)++d.clusters;
         d.heat=heat; d.gravity=p.gravity; d.count=0; d.drops=drops;
         for(int i=0;i<4;i++){
             d.ice[i]=motion[i].ice;d.flash[i]=motion[i].flash;
@@ -231,13 +416,17 @@ public:
         for(const auto& g:pool) {
             if(!g.left || !p.h[g.head].enabled) continue;
             const float pan=motion[g.head].pan;
-            const auto l=g.l*g.l*(1-pan), r=g.r*g.r*(1+pan);
+            const float gl=g.l+contact*(g.body.left-g.l), gr=g.r+contact*(g.body.right-g.r);
+            const auto l=gl*gl*(1-pan), r=gr*gr*(1+pan);
             const float t=float(g.left)/g.length, w=4*t*(1-t);
             double distance=write-g.pos;
             if(distance<0) distance+=buf.size();
             d.dots[d.count++]={(r-l)/std::max(l+r,1.e-20f),float(g.step),
                 1-t,float(g.length/rate),w*w*p.h[g.head].gain*std::sqrt(.5f*(r+l)),
-                float(distance/rate),g.head,g.kind};
+                float(distance/rate),g.head,g.kind,g.body.x,g.body.y,
+                g.body.hit*contact,p.collide?g.body.bond:-1,
+                p.collide && !g.kind && (p.charge || p.field)?g.body.sign:0,
+                int(&g-pool.data()),p.collide && p.charge?g.body.peer:-1};
         }
     }
     void prepare(double sr) {
@@ -247,7 +436,7 @@ public:
         rate=sr; buf.resize(size_t(sr*30)+8);
         for(unsigned i=0;i<4;i++) rows[i]=1u<<(10+i);
     }
-    void silence() { notes.fill(0); pool.fill({}); last={}; }
+    void silence() { potential=0;arc={};refractory=0;notes.fill(0); pool.fill({}); last={}; }
     void key(int k,float vel) {
         if(k>=0 && k<128) notes[k]=vel;
         if(vel>0) for(int i=0;i<4;i++) if(p.h[i].midi && p.h[i].mode==Cloud) wait[i]=0;
@@ -281,6 +470,10 @@ public:
         }
         clockHz+=200;
         if(clockHz>=rate){clockHz-=rate;physics();}
+        if(p.collide || contact>0){
+            contact+=smooth*((p.collide?1.f:0.f)-contact);
+            if(!p.collide && contact<1.e-6f)contact=0;
+        }
         Frame sum{}, groups[4]{};
         bool moving=false;
         for(int i=0;i<4;i++){
@@ -298,8 +491,14 @@ public:
             float w=4*t*(1-t); w*=w*p.h[g.head].gain;
             if(p.h[g.head].enabled) {
                 auto& bus=moving?groups[g.head]:sum;
-                bus.l+=w*g.l*(buf[a].l+f*(buf[b].l-buf[a].l));
-                bus.r+=w*g.r*(buf[a].r+f*(buf[b].r-buf[a].r));
+                float gl=g.l,gr=g.r;
+                if(contact>0 && !g.kind){
+                    auto& b=g.body;
+                    b.left+=smooth*(b.targetL-b.left);b.right+=smooth*(b.targetR-b.right);
+                    gl+=contact*(b.left-gl);gr+=contact*(b.right-gr);
+                }
+                bus.l+=w*gl*(buf[a].l+f*(buf[b].l-buf[a].l));
+                bus.r+=w*gr*(buf[a].r+f*(buf[b].r-buf[a].r));
             }
             --g.left; g.pos+=g.step;
             if(g.pos<0) g.pos+=buf.size();

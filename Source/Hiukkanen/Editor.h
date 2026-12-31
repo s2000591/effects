@@ -65,6 +65,8 @@ class Editor final : public AudioProcessorEditor, private Timer {
     std::array<Channel,4> channels;
     std::array<Slider,4> common;
     std::array<Slider,11> weather;
+    TextButton collide{"COLLIDE"};
+    Slider bond,charge,magnet;
     TextButton cycle{"CYCLE  16 s"};
     struct Pick {Point<float> pt; int head;};
     std::array<Pick,256> picks{};
@@ -75,6 +77,13 @@ class Editor final : public AudioProcessorEditor, private Timer {
     void weatherLayout(){
         bool visible=view.getSelectedId()==5;
         int cell=(field.getWidth()-24)/4;
+        charge.setVisible(visible);magnet.setVisible(visible);
+        int half=(field.getWidth()-424)/2;
+        charge.setBounds(field.getX()+365,field.getBottom()-84,half-65,23);
+        magnet.setBounds(field.getX()+365+half,field.getBottom()-84,half-65,23);
+        collide.setVisible(visible);bond.setVisible(visible);
+        collide.setBounds(field.getX()+10,field.getBottom()-84,88,23);
+        bond.setBounds(field.getX()+155,field.getBottom()-84,142,23);
         cycle.setVisible(visible);
         cycle.setBounds(field.getRight()-118,field.getBottom()-84,108,23);
         for(int i=0;i<11;++i){
@@ -119,6 +128,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         s.setTextValueSuffix(unit);
     }
     void sync() {
+        for(auto* s:{&bond,&charge,&magnet})s->setEnabled(value(58)>.5f);
         for(int i=0;i<4;i++){
             int n=6+i*10;
             tabs[i].setButtonText(String::charToString(juce_wchar('A'+i))+"    "+
@@ -156,7 +166,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         };
         constexpr int modes[][4]={{0,0,0,4},{0,0,0,0},{4,3,4,4},{1,2,1,3}};
         if(index==4) {
-            for(int j=0;j<58;j++){
+            for(int j=0;j<62;j++){
                 auto* p=tree.getParameter(id(j));
                 action(j,p->convertFrom0to1(p->getDefaultValue()));
             }
@@ -195,6 +205,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         if(isShowing()) refreshDisplay();
     }
 public:
+    unsigned arcCount() const { return frame.discharges; }
     bool hasGrains() const { return frame.count>0; }
     void refreshDisplay() {
         if(port.poll(frame)){
@@ -236,7 +247,7 @@ private:
         }
         // Each live grain has one core. Dust is a deterministic visual trace,
         // never fed back to the processor. Cap its total cost at high densities.
-        struct Core {float x,y,z,light; int head,kind;};
+        struct Core {float x,y,z,light; int head,kind,bond;float hit;int sign,slot,peer;};
         std::array<Core,256> cores{};
         int count=0;
         if(mist.getWidth()!=w || mist.getHeight()!=h)
@@ -288,6 +299,12 @@ private:
                     }
                     if(d.kind==1) py-=age*.46f;
                     if(d.kind>=2) px+=d.pan*age*.25f;
+                    if(!d.kind && frame.contact>.001f){
+                        float contact=frame.contact*(1-ice);
+                        float xc=.5f+zoom*(.39f*d.x+.07f*frame.offset[d.head]+spread*noise()*.3f*(k>0));
+                        float yc=.5f+zoom*(.44f*d.y+.15f*spread*noise()*(k>0));
+                        px+=contact*(xc-px);py+=contact*(yc-py);
+                    }
                     if(frame.gravity>0){
                         float pull=frame.gravity*age, angle=pull*4.5f;
                         float ux=px-.5f,uy=py-.5f;
@@ -295,7 +312,7 @@ private:
                         py=.5f+(1-.94f*pull)*(uy*std::cos(angle)+ux*std::sin(angle));
                     }
                     if(!k){
-                        cores[count++]={px,py,depth,amp,d.head,d.kind};
+                        cores[count++]={px,py,depth,amp,d.head,d.kind,d.bond,d.hit,d.sign,d.slot,d.peer};
                         continue;
                     }
                     int ix=int(px*w),iy=int(py*h);
@@ -311,7 +328,45 @@ private:
         }
         g.drawImage(mist,area.toFloat());
         std::sort(cores.begin(),cores.begin()+count,[](const Core& a,const Core& b){return a.z<b.z;});
+        std::array<int,256> visible{};
+        for(int j=0;j<count;j++) if(cores[j].sign)visible[cores[j].slot]=j+1;
+        auto at=[&](const Core& c){return Point<float>(area.getX()+area.getWidth()*c.x,area.getY()+area.getHeight()*c.y);};
+        for(int j=0;j<count;j++){
+            const auto& c=cores[j];
+            if(c.peer<0 || !visible[c.peer] || c.bond>=0)continue;
+            const auto& a=cores[visible[c.peer]-1];
+            if(a.bond>=0)continue;
+            auto p=at(c),q=at(a);
+            bool attract=c.sign!=a.sign;
+            g.setColour(ink(attract?0x60ffe5:0xff9f58).withAlpha(.68f*std::min(c.light,a.light)));
+            g.drawLine(p.x,p.y,q.x,q.y,1.35f);
+            float len=p.getDistanceFrom(q);
+            if(len<25)continue;
+            auto v=(q-p)/len;
+            for(float dir:{-1.f,1.f}){
+                auto tip=(p+q)*.5f+v*(dir*(attract?2.f:8.f));
+                auto tail=tip+v*(dir*(attract?5.f:-5.f));
+                for(float h:{-3.f,3.f})g.drawLine(tip.x,tip.y,tail.x-h*v.y,tail.y+h*v.x,1.25f);
+            }
+        }
         Point<float> centres[4]{};
+        std::array<Point<float>,128> beads{};
+        std::array<int,128> masses{};
+        for(int i=0;i<count;++i){
+            auto c=cores[i];
+            if(c.bond<0)continue;
+            beads[c.bond]+=Point<float>(area.getX()+area.getWidth()*c.x,area.getY()+area.getHeight()*c.y);
+            ++masses[c.bond];
+        }
+        for(int j=0;j<128;j++) if(masses[j]>1){
+            auto p=beads[j]/float(masses[j]);
+            float r=10.f*std::sqrt(float(masses[j]))*std::sqrt(zoom);
+            ColourGradient glass(ink(0xa6f6ff).withAlpha(.46f),p.x-r*.4f,p.y-r*.45f,
+                                 ink(0x2357ab).withAlpha(.18f),p.x+r,p.y+r,true);
+            g.setGradientFill(glass);g.fillEllipse(p.x-r,p.y-r,2*r,2*r);
+            g.setColour(ink(0x8cddff).withAlpha(.83f));g.drawEllipse(p.x-r,p.y-r,2*r,2*r,1.3f);
+            g.setColour(ink(0xf6ffff));g.fillEllipse(p.x-.54f*r,p.y-.72f*r,r*.37f,r*.2f);
+        }
         float weights[4]{};
         for(int i=0;i<count;++i){
             auto c=cores[i];
@@ -329,6 +384,19 @@ private:
             g.setGradientFill(glow);g.fillEllipse(x-halo,y-halo,2*halo,2*halo);
             g.setColour(col.interpolatedWith(Colours::white,.68f).withAlpha(c.light));
             g.fillEllipse(x-r,y-r,2*r,2*r);
+            if(c.sign && c.light>.25f && c.bond<0){
+                float sx=x+7,sy=y-8;
+                g.setColour(ink(0x05121e).withAlpha(.88f));
+                g.fillEllipse(sx-5,sy-5,10,10);
+                g.setColour(ink(c.sign>0?0xffbd83:0x9feaff));
+                g.drawLine(sx-3,sy,sx+3,sy,1.4f);
+                if(c.sign>0)g.drawLine(sx,sy-3,sx,sy+3,1.4f);
+            }
+            if(c.hit>.02f && c.bond<0){
+                float pulse=5+(1-c.hit)*18;
+                g.setColour(ink(0xffcb76).withAlpha(c.hit*.82f));
+                g.drawEllipse(x-pulse,y-pulse,pulse*2,pulse*2,1.3f);
+            }
             if(c.kind==1){
                 g.setGradientFill(ColourGradient(col.withAlpha(c.light),x,y,col.withAlpha(0.f),x,y+32,false));
                 g.drawLine(x,y,x-5,y+32,2.f);
@@ -367,6 +435,17 @@ private:
             g.strokePath(bolt,PathStrokeType(7.f));
             g.setColour(ink(0xf4eeff).withAlpha(frame.flash[j]));
             g.strokePath(bolt,PathStrokeType(1.7f));
+        }
+        if(frame.arc.light>0){
+            auto& arc=frame.arc;
+            auto point=[&](float x,float y){return Point<float>(area.getCentreX()+zoom*.39f*x*area.getWidth(),
+                                                 area.getCentreY()+zoom*.44f*y*area.getHeight());};
+            auto p=point(arc.x,arc.y),q=point(arc.u,arc.v);
+            Path spark;spark.startNewSubPath(p);
+            for(int j=1;j<10;j++)spark.lineTo(p+(q-p)*(j*.1f)+Point<float>(4*std::sin(5.f*j),9*std::cos(2.f*j)));
+            spark.lineTo(q);
+            g.setColour(ink(0x829aff).withAlpha(.4f*arc.light));g.strokePath(spark,PathStrokeType(6.f));
+            g.setColour(Colours::white.withAlpha(arc.light));g.strokePath(spark,PathStrokeType(1.7f));
         }
         for(const auto& drop:frame.drops){
             if(drop.time<0 || weights[drop.head]<=0) continue;
@@ -433,8 +512,22 @@ private:
             int cell=(field.getWidth()-24)/4;
             for(int j=0;j<8;j++) label(g,j?String(names[j]):String::charToString(juce_wchar('A'+selected))+" PAN",
                 {field.getX()+7+(j%4)*cell,field.getBottom()-(j<4?59:31),58,26},j?muted:tint(selected));
-            label(g,"Drag sky to turn   /   Wheel to zoom   /   Drag core to pan   /   Right-click to rain",
-                  {field.getX(),field.getBottom()-85,field.getWidth(),24},muted);
+            label(g,"BOND",{field.getX()+99,field.getBottom()-85,56,24},ink(0xa5dfff));
+            int half=(field.getWidth()-424)/2;
+            label(g,"CHARGE",{field.getX()+300,field.getBottom()-85,65,24},ink(0xffc28a));
+            label(g,"FIELD",{field.getX()+300+half,field.getBottom()-85,65,24},ink(0x9feaff));
+            auto info=value(58)>.5f?String(frame.clusters)+" DROPS   /   "+String(int(frame.impacts))+
+                " CONTACTS   /   "+String(int(frame.splits))+" SPLITS":String("Drag to turn or pan    /    Wheel to zoom    /    Right-click to rain");
+            int fx=field.getX()+25,fy=field.getY()+31;
+            if(value(58)>.5f && (value(60)>0 || value(61)!=0)){
+                label(g,"CHARGE  "+String(int(100*frame.potential))+"%    /    "+String(int(frame.discharges))+" ARCS",
+                      {fx,fy,188,16},ink(0xbde3ff),Justification::centredLeft);
+                g.setColour(ink(0x273945));g.fillRect(fx,fy+19,158,3);
+                g.setColour(ink(0xbbafff));g.fillRect(fx,fy+19,int(158*frame.potential),3);
+                label(g,"ATTRACT",{fx,fy+25,68,16},ink(0x60ffe5),Justification::centredLeft);
+                label(g,"REPEL",{fx+82,fy+25,64,16},ink(0xff9f58),Justification::centredLeft);
+            }
+            label(g,info,{field.getRight()-363,fy,338,16},muted,Justification::centredRight);
             label(g,"WATER "+String(int(100*frame.moisture[selected]))+"%    ICE "+String(int(100*frame.ice[selected]))+
                   "%    TEMP "+String(frame.heat,2)+"    ZOOM "+String(zoom,1)+"x",
                   {field.getCentreX()-181,field.getY()+3,362,20},ink(0x90dfff));
@@ -577,6 +670,23 @@ public:
         view.setComponentID("view"); patch.setComponentID("factory");
         addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave","Nebula"},1);
         view.setSelectedId(1,dontSendNotification);
+        for(int i=0;i<2;++i){
+            auto& s=i?magnet:charge;
+            addAndMakeVisible(s);s.setComponentID(id(60+i));
+            s.setSliderStyle(Slider::LinearHorizontal);
+            s.setTextBoxStyle(Slider::TextBoxRight,false,51,20);
+            s.setColour(Slider::trackColourId,ink(i?0x9feaff:0xffc28a));
+            sliders.push_back(std::make_unique<Tree::SliderAttachment>(tree,id(60+i),s));
+            s.setNumDecimalPlacesToDisplay(2);s.setDoubleClickReturnValue(true,0.);
+        }
+        button(collide,58);collide.setComponentID("collide");
+        addAndMakeVisible(bond);bond.setComponentID("bond");
+        bond.setSliderStyle(Slider::LinearHorizontal);
+        bond.setTextBoxStyle(Slider::TextBoxRight,false,60,20);
+        bond.setColour(Slider::trackColourId,ink(0x7ad8ec));
+        sliders.push_back(std::make_unique<Tree::SliderAttachment>(tree,id(59),bond));
+        bond.setNumDecimalPlacesToDisplay(2);bond.setTextValueSuffix(" s");
+        bond.setDoubleClickReturnValue(true,.18);
         button(cycle,57);cycle.setComponentID("cycle");
         for(int j=0;j<11;j++){
             auto& s=weather[j];

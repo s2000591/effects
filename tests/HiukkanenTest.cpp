@@ -112,4 +112,55 @@ int main(){
     require(picture.ice[0]>.1f,"cycle ice");
     run(48000*9);
     require(!picture.ice[0] && picture.moisture[0]<.01f,"cycle dry");
+
+    rain.prepare(48000);
+    rain.p.collide=true;rain.p.bond=.12f;
+    for(auto& h:rain.p.h){h.size=440;h.spread=.55f;h.density=54;h.gain=.14f;}
+    run(72000);
+    require(picture.impacts && !picture.clusters && !picture.splits,"dry bounce");
+    rain.p.rain=1;rain.p.dry=4;
+    int peak=0;
+    for(int step=0;step<150;step++){
+        run(960);peak=std::max(peak,picture.clusters);
+        int sizes[128]{};
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            require(d.bond<128 && std::abs(d.x)<=1 && std::abs(d.y)<=1,"collision bounds");
+            if(d.bond>=0)require(++sizes[d.bond]<=6,"cluster capacity");
+        }
+    }
+    require(peak>0 && picture.splits>0,"wet coalescence");
+    rain.p.collide=false;
+    run(48000);
+    require(!picture.contact && !picture.clusters,"contact bypass");
+
+    rain.prepare(48000);
+    rain.p.collide=true;
+    rain.p.charge=1;rain.p.field=-.55f;
+    for(auto& h:rain.p.h)h.enabled=false;
+    run(48000);
+    require(!picture.discharges,"empty space discharged");
+    for(auto& h:rain.p.h){h.enabled=true;h.size=440;h.spread=.55f;h.density=48;h.gain=.14f;}
+    // No random bolts. Opposite neighbours must generate the first arc.
+    bool plus=false,minus=false,pull=false,push=false,heard=false;
+    for(int j=0;j<300;j++){
+        run(480);
+        int signs[256]{};
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            signs[d.slot]=d.sign;
+            plus|=d.sign>0;minus|=d.sign<0;
+            heard|=d.kind>=2;
+        }
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            if(d.peer<0)continue;
+            pull|=signs[d.peer]*d.sign<0;push|=signs[d.peer]*d.sign>0;
+        }
+        require(picture.potential>=0 && picture.potential<=1,"charge bounds");
+    }
+    require(plus && minus && pull && push && heard && picture.discharges,"field interaction");
+    auto arcs=picture.discharges;
+    rain.p.charge=0;run(96000);
+    require(!picture.potential && !picture.arc.light && arcs==picture.discharges,"magnet alone discharged");
 }

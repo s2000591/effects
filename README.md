@@ -1,6 +1,6 @@
 # Effects 0.9.0 · 22 VST3-efektiä
 
-**[Kokoelma, käyttöohjeet ja siirtyminen vanhoista versioista](docs/Efektijako.md)**
+**[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
 
 | Käyttö | Pluginit |
 |---|---|
@@ -12,8 +12,6 @@
 | Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
 
 Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
-
-**Ennen päivitystä** säilytä vanhat Väri, Keinu, Oudot, Liike ja Outo. Kolmen samannimisen pluginin VST3-tunniste vaihtui. Katso [siirto-ohje ja erillinen yhteensopivuuskäännös](docs/Efektijako.md#vanhojen-projektien-siirto).
 
 ## Hiukkanen – oma editori
 
@@ -54,6 +52,25 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
   - GRAVITY vetää kohti keskustaa, kaventaa stereokuvaa ja hidastaa uusia rakeita
     enintään oktaavin. Toistonopeus lukitaan rakeen syntyessä. Kaikilla rakeilla
     on yhteinen 256 äänen raja. Vanhat efektiasetukset toimivat uusien säätimien nolla-arvoilla.
+  - COLLIDE vaihtaa tavalliset rakeet kaksiulotteiseen törmäysmalliin.
+    Kuivat rakeet kimpoavat ja osuma korostaa ääntä hetkeksi. Keltainen rengas
+    merkitsee iskua. Kun kummankin ryhmän vettä on yli 14 %, 2–6 raetta
+    voi yhdistyä siniseksi pisaraksi. Ne liikkuvat yhdessä ja niiden taso
+    pienenee joukon koon mukaan. Jäätyminen, kuivuminen, salama, rakeiden
+    päättyminen tai BOND-ajan täyttyminen hajottaa pisaran. BOND on yläraja.
+    DROPS näyttää ryhmien määrän, CONTACTS ja SPLITS tapahtumat käynnistyksestä.
+    Malli tarkistaa lähinaapurit 200 kertaa sekunnissa. Kamera ei muuta
+    törmäyksiä. Lisärakeet (höyry ja salamat) eivät itse liimaudu.
+  - Kun COLLIDE on päällä, CHARGE säätelee paikallista vetoa ja hylkimistä.
+    Tavalliset rakeet syntyvät vuorotellen plus- ja miinusmerkkisinä. Turkoosi viiva
+    kuvaa vetoa ja oranssi hylkimistä. Lähietäisyydellä toistensa ohi liikkuvat
+    vastakkaismerkkiset rakeet kasvattavat yhteistä varausta. Täysi mittari purkautuu
+    voimakkaimman kohtaamisen kohdalla, sytyttää kahden lukupään tai saman pään
+    välähdyksen ja laukaisee lyhyet korkeat rakeet. ARCS laskee nämä purkaukset.
+    BOLT tuottaa satunnaisia salamoita tästä riippumatta. Kokeile aluksi BOLT 0,
+    CHARGE 1 ja Avaruuspöly. Hiljaisessa tai harvassa kentässä purkauksia voi
+    syntyä harvoin. FIELD kaartaa eri etumerkkien liikeratoja vastakkaisiin suuntiin.
+    FIELDin etumerkki vaihtaa kaarteen suunnan. Kentät toimivat myös editori suljettuna.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -64,7 +81,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 58 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 62 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus
@@ -184,7 +201,6 @@ Yhteisen rungon säätimet vaihtelevat algoritmin mukaan.
   Jokaisella algoritmilla on omat tilansa. Kaiussa ja Viiveessä tehtaan A = oletukset ja B = sama algoritmi villinä
   (isompi, pidempi, feedback, modulaatio ja algoritmin omat erikoisuudet täysillä), ja makro on oletuksena pois päältä,
   joten nupit toimivat kuten ennen. Nupin kääntäminen laittaa makron päälle. Ks. Sadekoneen makro alla.
-  Vanhat projektit aukeavat makro pois päältä.
 - **Turvaketju** (`kh::SafetyChain`) on aina viimeisenä: NaN-vahti, DC-esto ja limitteri −1 dBFS:ssä.
 - Tulo voi olla mono tai stereo, ja ulos tulee aina stereo.
 
@@ -194,7 +210,7 @@ Yhteisen rungon säätimet vaihtelevat algoritmin mukaan.
 
 Valitse Putki, Valokaari, Aaltojakso, Kuvavirhe, Rengas tai Vaihelukko. Kokeile samalla määrällä sijainteja Ennen, Silmukassa ja Jälkeen. Puhdas ohittaa muunnoksen. Solukossa ja Elinkaaressa Tahdistus kytkee liikkeen isännän tempoon. Jäädytys kierrättää 200 ms märästä äänestä. Kuvavirhe käsittelee 64 näytteen lohkoja, joten märkä haara viivästyy. Muunnokset ovat omia kokeiluja.
 
-Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yhteinen prosessori ajoittaa MIDI-nuotit lohkon sisällä. Tarkista vanhat DAW-projektit kopiolla ennen asennuksen korvaamista.
+Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yhteinen prosessori ajoittaa MIDI-nuotit lohkon sisällä.
 
 ## Kaiku
 
@@ -215,7 +231,7 @@ Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yh
 | Parvikaiku | Soundtoys SpaceBlender | Tekstuuri muotoilee kaiun. Portti = portitettu 80-luvun rumpukaiku | |
 | Turpoama | Strymon BigSky **Swell** | Jokainen isku turpoaa sisään. Kuiva märkään + Mix oikealle = voluumipedaali-swell | ✓ |
 | Kukinta | BigSky **Bloom** | Häntä kiertää pitkässä silmukassa, joka kukkii esiin soiton jälkeen | ✓ |
-| Kuorokaiku | BigSky **Chorale** | Häntä laulaa vokaaliformanttien kautta, vokaali liikkuu tai seuraa soittoa | |
+| Kuorokaiku | BigSky **Chorale** | Häntä laulaa vokaaliformanttien kautta, vokaali liikkuu tai seuraa soittoa | ✓ |
 | Epälineaarinen | AMS RMX16 **Nonlin** | Portti, takaperin, laskeva ja suhahdus | |
 | Katedraali | Meris Mercury7 **Cathedra** | Hännän jokainen kierros liukuu sävelessä (vektori) | ✓ |
 | Tumma tähti | Old Blood Noise **Dark Star** | Kaksi sävelsiirtoa, pad-kaiku, murskain ja suodin | ✓ |
@@ -310,7 +326,7 @@ GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects
 ## Rakentaminen
 
 ```sh
-git clone --recursive -b kehitys/efektijako https://github.com/s2000591/effects
+git clone --recursive https://github.com/s2000591/effects
 cd effects
 cmake -B build && cmake --build build --config Release
 ```

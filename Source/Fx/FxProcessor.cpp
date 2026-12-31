@@ -56,7 +56,6 @@ AudioProcessorValueTreeState::ParameterLayout FxProcessor::makeLayout (const Plu
     StringArray divs;
     for (auto& d : divisions()) divs.add (d.first);
     L.add (std::make_unique<AudioParameterChoice> (ParameterID { "div", 1 }, "Jako", divs, 9));
-    (void) fmtDb;
 
     for (auto& d : info.defs)
         for (auto& p : d.params)

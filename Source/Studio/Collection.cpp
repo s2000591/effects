@@ -1,7 +1,7 @@
 // Standalone inserts use library DSP directly. The synth rack has a separate contract.
 #include "Collection.h"
-#include "../Liike/LiikeAlgos.h"
-#include "../Outo/OutoAlgos.h"
+#include "Modulation.h"
+#include "Transforms.h"
 #include "Fx.h"
 #include "Saturate.h"
 #include "JunoChorus.h"
@@ -28,12 +28,6 @@ AlgoDef def(const char* id,const char* name,const char* desc,Params params,Sette
     AlgoDef d; d.id=id; d.name=name; d.desc=desc; d.params=std::move(params);
     d.make=maker<T>([](T& x,double fs){x.prepare(fs);},setter);
     return d;
-}
-// Preserve the full legacy controls. Look up by stable id, never by choice index.
-AlgoDef original(const char* id) {
-    for(auto& d:liikeAlgos()) if(d.id==id) return std::move(d);
-    for(auto& d:outoAlgos()) if(d.id==id) return std::move(d);
-    throw std::logic_error(id);
 }
 struct DoubleStereo {
     template<class T> static void run(T& e,float& l,float& r) {
@@ -124,7 +118,7 @@ Defs modulation(){
         def<Phase>("phase","Phaser","Kuusi allpass-astetta. Nopeus seuraa isännän tempoa.",
             {unit("amt","Voima"),pi("rate","Nopeus",0,4,2,"Viisi nopeutta"),unit("fb","Palaute"),unit("spread","Vaihe",.35f)},
             [](Phase& x,const float* p,const Ctx&){x.offset=p[3];for(auto* f:{&x.a,&x.b})f->set(p[0],int(p[1]),.9*p[2]);}),
-        original("flanger"),demux(),
+        makeFlanger(),demux(),
         def<Shift>("shift","Taajuussiirto","Siirtää osasäveliä hertseinä. Takaisinkytkentä muodostaa nousevia ja laskevia spiraaleja.",
             {pf("hz","Siirto",-1500,1500,32,"Hz","Siirto"),pc("mode","Tila","Ylös|Alas|Rengas|Stereo",3,"Sivukaista"),
              unit("spread","Hajonta"),unit("fb","Palaute",.2f),pf("delay","Viive",2,400,40,"ms","Takaisinkytkentä",40),
@@ -158,7 +152,7 @@ Defs filters(){
          unit("sens","Herkkyys"),pf("attack","Aluke",.1f,200,6,"ms","Nousu",10),
          pf("release","Palautus",1,2000,180,"ms","Lasku",150),unit("res","Resonanssi"),unit("drive","Ajo",.2f)},
         [](Wah& x,const float* p,const Ctx&){x.set(int(p[0]),int(p[1]),p[2],p[3],p[4],p[5],p[6],p[7],p[8],1);});
-    return {f,w,original("lofi"),original("kaaos")};
+    return {f,w,makeLofi(),makeKaaos()};
 }
 struct Volcano {
     kfx::Tulivuori t; int note=-1;
@@ -255,7 +249,7 @@ Defs rhythm(){
             x.echo.set(p[8],0,x.interval*60/c.bpm,int(p[10]),p[11],p[9]);
         });
     p.timed=true;
-    return {original("gate"),original("pump"),repeat,p};
+    return {makeGate(),makePump(),repeat,p};
 }
 struct Cloud:Stereo<kfx::Raepilvi> {
     bool held[128]{};
@@ -274,7 +268,7 @@ Defs loops(){
          pc("mode","Sävel","Ei|Oktaavit|Kvintit|Sointu",1,"Sävelvälit"),unit("rev","Takaperin",.2f),unit("width","Leveys",.8f)},
         [](Cloud& x,const float* p,const Ctx& c){x.set(p[0],p[1],p[2],p[3]);x.setSavel(int(p[4]));x.setKaanteinen(p[5]);x.setLeveys(p[6]);x.setJaada(c.freeze);});
     grain.freeze=true;grain.notes=true;
-    return {original("hajoava"),grain,def<Stretch>("stretch","Venytys","Iskun tunnistus palauttaa lukupään. Kokeile 40 ms:n jyvää virveliin.",
+    return {makeHajoava(),grain,def<Stretch>("stretch","Venytys","Iskun tunnistus palauttaa lukupään. Kokeile 40 ms:n jyvää virveliin.",
         {pf("factor","Venytys",1,16,3,"x","Lukunopeuden käänteisluku",4),pf("grain","Jyvä",5,200,40,"ms","Kaksi päällekkäistä jyvää",40),unit("jitter","Huojunta",.2f)},
         [](Stretch& x,const float* p,const Ctx&){x.set({p[0],p[1],1,p[2]});})};
 }
@@ -327,7 +321,7 @@ Defs spectral(){
             x.threshold=std::pow(10.,p[4]/20.);
         });
     enc.timed=true;
-    return {voc,original("vokooderi"),enc,original("kuiskaaja"),original("varjo"),original("elama")};
+    return {voc,makeVokooderi(),enc,makeKuiskaaja(),makeVarjo(),makeElama()};
 }
 struct Link {
     radio::InterstellarRadio tx[2];
@@ -365,7 +359,7 @@ Defs radioFX(){
         {pc("type","Malli","EME|Whistler|SSB|AGC|Link|Sferics|Jammer|DFS",0,"Vastaanottimen efekti"),
          unit("a","A"),unit("b","B"),bipolar("drift","SSB-ryömintä")},
         [](Rx& x,const float* p,const Ctx&){x.slot.set(1+int(p[0]),1,p[1],p[2]);x.ctx.drift=p[3];});
-    return {link,rx,pll,original("modeemi"),original("logiikka"),original("pakkaus"),pedal<kfx::dCrush>()};
+    return {link,rx,pll,makeModeemi(),makeLogiikka(),makePakkaus(),pedal<kfx::dCrush>()};
 }
 } // namespace
 Product collection(const std::string& target) {
@@ -374,13 +368,13 @@ Product collection(const std::string& target) {
     if(target=="Saro")return {"Särö",0xffe98a4f,false,
         {pedal<dRat>(),pedal<dTs808>(),pedal<dMuff>(),pedal<dDs1>(),pedal<dDistPlus>(),pedal<dFuzzFace>(),
          pedal<dOctavia>(),pedal<dHm2>(),pedal<dKlon>(),pedal<dOverdrive>(),pedal<dFuzz>()}};
-    if(target=="Muotoilija")return {"Muotoilija",0xffe5a96e,false,{original("muotoilija"),pedal<dFold>()}};
+    if(target=="Muotoilija")return {"Muotoilija",0xffe5a96e,false,{makeMuotoilija(),pedal<dFold>()}};
     if(target=="Keinu")return {"Keinu",0xff76c5cb,false,modulation()};
     if(target=="Liike")return {"Liike",0xff86d594,false,rhythm()};
-    if(target=="Avaruus")return {"Avaruus",0xff83aaff,false,{original("binauraali"),original("kiertorata")}};
+    if(target=="Avaruus")return {"Avaruus",0xff83aaff,false,{makeBinauraali(),makeKiertorata()}};
     if(target=="Suodin")return {"Suodin",0xffc19bff,false,filters()};
     if(target=="Tulivuori")return {"Tulivuori",0xfffc8f6e,false,{volcano()}};
-    if(target=="Isku")return {"Isku",0xff6ddbb1,false,{original("trans")}};
+    if(target=="Isku")return {"Isku",0xff6ddbb1,false,{makeTrans()}};
     if(target=="Silmukka")return {"Silmukka",0xffd5a467,false,loops()};
     if(target=="Kudos")return {"Kudos",0xffca8ad4,true,spectral()};
     if(target=="Hairio")return {"Häiriö",0xffb7d876,false,radioFX()};
