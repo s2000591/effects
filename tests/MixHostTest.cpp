@@ -19,6 +19,27 @@ void test(juce::VST3PluginFormat& format, const juce::File& dir, const juce::Str
     constexpr int frames=256;
     auto plugin=format.createInstanceFromDescription(*types[0],48000,frames,message);
     if (!plugin) throw std::runtime_error(message.toStdString());
+    if(name=="Vaihemittari") {
+        auto layout=plugin->getBusesLayout();
+        require(layout.inputBuses.size()==2,"Kick sidechain missing");
+        layout.inputBuses.set(1,juce::AudioChannelSet::stereo());
+        require(plugin->setBusesLayout(layout),"Kick sidechain rejected");
+        plugin->prepareToPlay(48000,frames);
+        juce::AudioBuffer<float> data(4,frames);
+        juce::MidiBuffer notes;
+        for(int block=0;block<5;++block){
+            data.clear();
+            if(!block)data.setSample(0,0,.25f);
+            data.setSample(2,0,.4f);
+            plugin->processBlock(data,notes);
+            for(int i=0;i<frames;++i){
+                const float expected=block*frames+i==576?.25f:0.f;
+                require(std::abs(data.getSample(0,i)-expected)<1e-5f,"Wrong latency or kick leakage");
+            }
+        }
+        plugin->releaseResources();
+        return;
+    }
     plugin->prepareToPlay(48000,frames);
     juce::AudioProcessorParameter* match=nullptr;
     for (auto* p:plugin->getParameters()) {
@@ -67,7 +88,7 @@ int main(int argc,char** argv){
     juce::VST3PluginFormat vst;
     try {
         juce::File dir(juce::String::fromUTF8(argv[1]));
-        for(auto name:{"Isku","Spektriprassi","Vaakataso","Punnus","Puristin","Katto"})
+        for(auto name:{"Vaihemittari","Isku","Spektriprassi","Vaakataso","Punnus","Puristin","Katto"})
             test(vst,dir,name);
     } catch (const std::exception& e) {
         std::cerr<<e.what()<<std::endl;

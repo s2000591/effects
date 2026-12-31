@@ -1,4 +1,4 @@
-# Effects 0.9.1 · 22 VST3-efektiä
+# Effects 0.9.1 · 23 VST3-efektiä
 
 **[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
 
@@ -6,12 +6,18 @@
 |---|---|
 | Kaiut ja viiveet | Kaiku (20), Viive (12), Sadekone |
 | Resonanssit ja rakeet | Takaisku (9), Hiukkanen |
-| Miksaus | Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
+| Miksaus | Vaihemittari, Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
 | Väri ja särö | Väri, Särö, Muotoilija |
 | Liike ja suodatus | Keinu, Liike, Avaruus, Suodin, Tulivuori |
 | Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
 
 Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
+
+## Vaihemittari
+
+Lisää **Vaihemittari bassoraidalle** ja ohjaa bassorumpu Kick-sivuketjuun. A on alkuperäinen basso. B on kokeilu, jossa voit siirtää bassoa ±12 ms, kääntää polariteetin ja kiertää vaihetta taajuuden mukaan. Kartan A- ja B-rivit vertaavat samaa soittoa 2–16 tahdin ajalta. Valitse isku napsauttamalla. **Erotus B − A** soittaa vain muutoksen.
+
+[Kuuntelutavat, kartta ja rajoitukset](docs/Vaihemittari.md)
 
 ## 0.9.1 – Auto Gain
 
@@ -327,7 +333,7 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 22 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 23 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 

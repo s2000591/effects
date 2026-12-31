@@ -13,6 +13,7 @@
 | Monikaistakompressio | Puristin | Pur7 | Käsittele eri taajuusalueita omilla asetuksilla. |
 | Spektridynamiikka | Spektriprassi | Spx8 | Tasoita yksittäisten taajuuksien korostumia. |
 | Rumpujen muoto | Isku | Isk9 | Erottele aluke ja häntä. |
+| Kickin ja basson yhteissoitto | Vaihemittari | Vhm9 | [Ajoitus, polariteetti, vaihekierto ja erotus](Vaihemittari.md). |
 | Stereon tarkistus | Vaakataso | Vaa8 | Basson monotus, leveys ja korrelaatio. |
 | Huippujen hallinta | Katto | Kto8 | Ennakollinen näytehuippujen rajoitin. |
 | Studion väri | Vari | Var9 | Väri sisältää nauhan, putken, muuntajan ja konsolin sekä erillisen Exciter-tilan. |
@@ -59,7 +60,7 @@ Isku, Spektriprässi, Vaakataso ja Punnuksen Pika käyttävät samaa stereoilmai
 
 AutoGainTest tarkistaa 44,1, 48 ja 96 kHz:n taajuuksilla korjausrajat, hiljaisuuden, kytkimen, stereolinkityksen, kuivasekoituksen, manuaalisen ulostulotason ja kuuntelutilat. Iskun kokeessa käytetään puolen sekunnin välein toistuvaa vaimenevaa iskua. Spektriprässin testi tarkistaa viiveen sekä tilanteen, jossa suodatus ylittää sallitun korjauksen. MixTest ja PuristinTest kattavat lisäksi rajoittimen ja kompressorimallit.
 
-Windows-koonti lataa Mix-ryhmän kuusi valmista VST3-pakettia JUCE-isäntään (MixHostTest), käsittelee stereoääntä normaalisti ja ohituksella sekä tarkistaa Auto Gain -kytkinten tallentumisen ja palautumisen.
+Windows-koonti lataa Mix-ryhmän seitsemän valmista VST3-pakettia JUCE-isäntään (MixHostTest), käsittelee stereoääntä normaalisti ja ohituksella sekä tarkistaa Auto Gain -kytkinten tallentumisen ja palautumisen.
 
 ## Mihin uusi algoritmi kuuluu?
 
@@ -79,4 +80,4 @@ cmake --build dsp --config Release
 ctest --test-dir dsp -C Release --output-on-failure
 ~~~
 
-Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 22 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.
+Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 23 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.

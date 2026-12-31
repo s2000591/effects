@@ -78,7 +78,7 @@ jobs:
           path: dist
       - shell: pwsh
         run: |
-          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 22) { throw "Incomplete plugin set" }
+          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 23) { throw "Incomplete plugin set" }
           Copy-Item README.md dist/
           Copy-Item -Recurse docs dist/
       - uses: actions/upload-artifact@v4
