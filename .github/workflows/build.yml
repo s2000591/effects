@@ -18,6 +18,25 @@ jobs:
       - run: cmake -B dsp -DFX_DSP_ONLY=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build dsp --parallel 2
       - run: ctest --test-dir dsp --output-on-failure
+  editor:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [Snapshot, InsertSnapshot]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: cmake -B build -A x64 -DFX_BUILD_SNAPSHOT=ON
+      - run: cmake --build build --config Release --target ${{ matrix.tool }} --parallel
+      - run: ./build/${{ matrix.tool }}_artefacts/Release/${{ matrix.tool }}.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Views-${{ matrix.tool }}
+          path: "*.png"
+          if-no-files-found: error
   windows:
     strategy:
       fail-fast: false
@@ -67,7 +86,7 @@ jobs:
           retention-days: 2
 
   package:
-    needs: [windows, dsp]
+    needs: [windows, dsp, editor]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

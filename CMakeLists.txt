@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Effects VERSION 0.9.1)
+project(Effects VERSION 0.10.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,6 +44,13 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+# Common and Fx each define their own fxp processor types. Build the shared
+# panel against exactly one private processor family per target.
+function(fx_panel target family)
+    target_sources(${target} PRIVATE Source/UI/FxPanel.cpp Source/${family}/FxEditor.cpp)
+    target_include_directories(${target} PRIVATE Source/${family})
+endfunction()
+
 # fx_plugin(<nimi> <koodi> <hakemisto>): yhteinen runko, algoritmit hakemistosta Source/<hakemisto>
 function(fx_plugin NAME CODE DIR)
     set(categories Fx ${ARGN})
@@ -65,8 +72,8 @@ function(fx_plugin NAME CODE DIR)
         FORMATS VST3)
     target_sources(${NAME} PRIVATE
         Source/${DIR}/Plugin.cpp
-        Source/Common/FxProcessor.cpp
-        Source/Common/FxEditor.cpp)
+        Source/Common/FxProcessor.cpp)
+    fx_panel(${NAME} Common)
     target_include_directories(${NAME} PRIVATE ${KIRJASTO})
     target_compile_definitions(${NAME} PUBLIC
         JUCE_WEB_BROWSER=0
@@ -84,7 +91,8 @@ function(insert_fx name code category)
         PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE ${code}
         IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE FORMATS VST3
         VST3_CATEGORIES Fx ${category})
-    target_sources(${name} PRIVATE Source/Studio/Plugin.cpp Source/Fx/FxProcessor.cpp Source/Fx/FxEditor.cpp)
+    target_sources(${name} PRIVATE Source/Studio/Plugin.cpp Source/Fx/FxProcessor.cpp)
+    fx_panel(${name} Fx)
     target_include_directories(${name} PRIVATE ${KIRJASTO})
     target_compile_definitions(${name} PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
     target_link_libraries(${name} PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
@@ -112,11 +120,21 @@ insert_fx(Hairio Hai9 Other)
 # käyttöliittymän kuvakaappaukset (kehitysapu, ei Windows-buildissa)
 option(FX_BUILD_SNAPSHOT "Build UI snapshot tool" OFF)
 if(FX_BUILD_SNAPSHOT)
-    juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
-    target_sources(Snapshot PRIVATE tools/Snapshot.cpp Source/Common/FxProcessor.cpp Source/Common/FxEditor.cpp)
-    target_include_directories(Snapshot PRIVATE ${KIRJASTO})
-    target_compile_definitions(Snapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="dev")
-    target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    foreach(tool Snapshot InsertSnapshot)
+        juce_add_console_app(${tool} PRODUCT_NAME "${tool}")
+        if(tool STREQUAL "Snapshot")
+            set(family Common)
+        else()
+            set(family Fx)
+            target_compile_definitions(${tool} PRIVATE FX_INSERT_SNAPSHOT=1 JucePlugin_Name="Snapshot" JucePlugin_PluginCode=1234)
+            target_link_libraries(${tool} PRIVATE StudioDSP)
+        endif()
+        fx_panel(${tool} ${family})
+        target_sources(${tool} PRIVATE tools/Snapshot.cpp Source/${family}/FxProcessor.cpp)
+        target_include_directories(${tool} PRIVATE ${KIRJASTO})
+        target_compile_definitions(${tool} PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="dev")
+        target_link_libraries(${tool} PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+    endforeach()
 endif()
 
 juce_add_plugin(Hiukkanen
