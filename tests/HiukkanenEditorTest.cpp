@@ -31,7 +31,8 @@ int main() {
         if(tick==0 || tick==900)
             preset->setSelectedId(tick==0?1:3,juce::sendNotificationSync);
         if(tick==500) view->setSelectedId(3,juce::sendNotificationSync);
-        if(tick==550) view->setSelectedId(2,juce::sendNotificationSync);
+        if(tick==550) view->setSelectedId(5,juce::sendNotificationSync);
+        if(tick==670) view->setSelectedId(2,juce::sendNotificationSync);
         for(int i=0;i<800;i++){
             double t=(tick*800+i)/48000.;
             float v=float((.3+.23*std::sin(t*3))*std::sin(juce::MathConstants<double>::twoPi*220*t+13*std::sin(t*70))
@@ -50,6 +51,14 @@ int main() {
             if(!save(ui,"Orbit-Expanded")) return 11;
             toggle->onClick();
         }
+        if(tick==669){
+            if(view->getText()!="Nebula" || !ui.hasGrains() || !save(ui,"Nebula")) return 12;
+            auto* toggle=dynamic_cast<juce::TextButton*>(ui.findChildWithID("expand"));
+            if(!toggle || !toggle->onClick) return 13;
+            toggle->onClick();
+            if(!save(ui,"Nebula-Expanded")) return 14;
+            toggle->onClick();
+        }
         if(tick==899 && !save(ui,"Spectrum")) return 5;
     }
     if(!save(ui,"Weave")) return 6;
@@ -61,5 +70,5 @@ int main() {
     if(!editor) return 8;
     editor.reset();
     processor.releaseResources();
-    std::cout<<"Hiukkanen editor: 46 parameters, four views, resize and reopen OK\n";
+    std::cout<<"Hiukkanen editor: 46 parameters, five views, resize and reopen OK\n";
 }

@@ -13,6 +13,10 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
   voivat peittää toisensa, aivan lyhyet rakeet voivat osua kuvien väliin.
 * Spectrum näyttää ulostulon monosumman historian (2048 pisteen Hann-FFT, 40 Hz–20 kHz,
   näytetaajuuden sallimissa rajoissa). Yksi sarake per päivitys, uusin oikealla.
+* Nebula piirtää soivat rakeet kirkkaiksi ytimiksi pyörivään 3D-pilveen.
+  Väri kertoo lukupään. Panorointi, sävelkorkeus ja rakeen ikä vaikuttavat sijaintiin.
+  Pöly seuraa ulostulon monosumman kahdeksaa taajuuskaistaa. Se on visuaalinen
+  jälki, eikä pölypisteitä lasketa rakeiksi. Pyörähdys kestää noin 35 s tavoitenopeudella.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin

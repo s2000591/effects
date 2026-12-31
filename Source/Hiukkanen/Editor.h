@@ -154,11 +154,16 @@ class Editor final : public AudioProcessorEditor, private Timer {
         patch.setSelectedId(0,dontSendNotification);
         choose(0);
     }
-    void spectrum() {
+    std::array<float,8> bands{};
+    float rotation=0.f;
+    Image mist;
+    void analyse() {
         bins.fill(0);
         std::copy(frame.output.begin(),frame.output.end(),bins.begin());
         window.multiplyWithWindowingTable(bins.data(),2048);
         fft.performFrequencyOnlyForwardTransform(bins.data(),true);
+    }
+    void spectrum() {
         for(int y=0;y<192;y++){
             float freq=40.f*std::pow(500.f,float(191-y)/191);
             int k=int(std::round(freq*2048/frame.sampleRate));
@@ -174,13 +179,110 @@ class Editor final : public AudioProcessorEditor, private Timer {
 public:
     bool hasGrains() const { return frame.count>0; }
     void refreshDisplay() {
-        if(port.poll(frame)&&view.getSelectedId()==2) spectrum();
+        if(port.poll(frame)){
+            const int v=view.getSelectedId();
+            if(v==2 || v==5) analyse();
+            if(v==2) spectrum();
+            if(v==5){
+                float dt=1.f/float(15<<std::clamp(fps.getSelectedId()-1,0,2));
+                rotation=std::fmod(rotation+.18f*dt,MathConstants<float>::twoPi);
+                std::array<float,8> power{};
+                for(int k=1;k<=1024;++k){
+                    float hz=k*frame.sampleRate/2048.f;
+                    int j=std::clamp(int(std::log2(std::max(1.f,hz/60.f))),0,7);
+                    power[j]+=bins[k]*bins[k];
+                }
+                for(int j=0;j<8;++j){
+                    float level=std::clamp(1.f+Decibels::gainToDecibels(std::sqrt(power[j])/1024.f,-66.f)/66.f,0.f,1.f);
+                    bands[j]+=(level-bands[j])*(1.f-std::exp(-dt*(level>bands[j]?16.f:4.f)));
+                }
+            }
+        }
         sync(); repaint();
     }
 private:
     static void label(Graphics& g,String text,Rectangle<int> r,Colour c,int alignment=Justification::centred,float size=12.f) {
         g.setColour(c); g.setFont(size);
         g.drawText(text,r,alignment,true);
+    }
+    void nebula(Graphics& g,Rectangle<int> area){
+        Graphics::ScopedSaveState guard(g);
+        g.reduceClipRegion(area);
+        const int w=std::min(1240,area.getWidth()), h=std::min(740,area.getHeight());
+        if(w<2 || h<2) return;
+        g.setColour(ink(0x050913));g.fillRect(area);
+        if(!frame.count){
+            label(g,"Waiting for grains",area,ink(0x9eb7c9),Justification::centred,15);
+            return;
+        }
+        // Each live grain has one core. Dust is a deterministic visual trace,
+        // never fed back to the processor. Cap its total cost at high densities.
+        struct Core {float x,y,z,light; int head;};
+        std::array<Core,256> cores{};
+        int count=0;
+        if(mist.getWidth()!=w || mist.getHeight()!=h)
+            mist=Image(Image::RGB,w,h,true,SoftwareImageType());
+        mist.clear(mist.getBounds(),ink(0x050913));
+        const int samples=std::clamp(32000/frame.count,120,1050);
+        const float turn=MathConstants<float>::twoPi;
+        float ca=std::cos(rotation),sa=std::sin(rotation);
+        {
+            Image::BitmapData map(mist,Image::BitmapData::readWrite);
+            for(int i=0;i<frame.count;++i){
+                const auto& d=frame.dots[i];
+                float amp=std::min(1.f,1.9f*std::sqrt(std::max(0.f,d.level)));
+                if(amp<.015f)continue;
+                auto colour=tint(d.head);
+                float pitch=std::clamp(std::log2(std::abs(d.speed)),-2.f,2.f);
+                float sign=d.speed<0?-1.f:1.f;
+                // Seed only from properties that stay fixed for a grain's life.
+                uint32_t seed=uint32_t((d.pan+2.f)*100003.f)+7919u*(d.head+1);
+                auto noise=[&](){seed=1664525u*seed+1013904223u;return float(seed>>8)/16777216.f-.5f;};
+                for(int k=0;k<=samples;k++){
+                    int band=k%8;
+                    float t=k?std::min(d.progress,(noise()+.5f)*(.18f+.65f*d.duration)):0.f;
+                    float age=d.progress-t;
+                    float phase=turn*(age*.8f*sign+.235f*d.head)+.7f*d.pan;
+                    float spread=k?(.023f+.15f*t+.065f*bands[band]):0.f;
+                    float radius=.17f+.47f*age+.16f*bands[1]+.06f*pitch;
+                    float x=radius*std::cos(phase)+spread*(noise()+noise());
+                    float z=radius*std::sin(phase)+spread*(noise()+noise());
+                    float y=.17f*pitch+.16f*std::sin(phase*2+rotation)+.19f*d.pan
+                            +spread*(noise()+noise())+(k?(band-3.5f)*.052f*bands[band]:0.f);
+                    float depth=sa*x+ca*z;
+                    float scale=1.f/(1.f-.26f*depth);
+                    float u=(ca*x-sa*z)*scale;
+                    float px=.5f+.41f*u+.14f*d.pan,py=.5f+.48f*(y-.36f*depth+.18f*u)*scale;
+                    if(!k){
+                        cores[count++]={px,py,depth,amp,d.head};
+                        continue;
+                    }
+                    int ix=int(px*w),iy=int(py*h);
+                    if(ix<0||ix>=w||iy<0||iy>=h) continue;
+                    float intensity=amp*(.035f+.32f*bands[band])*scale*(1.f-.9f*t);
+                    auto* pixel=reinterpret_cast<PixelRGB*>(map.getPixelPointer(ix,iy));
+                    auto add=[&](int a,int b){return uint8_t(std::min(255,a+int(b*intensity)));};
+                    pixel->setARGB(255,add(pixel->getRed(),colour.getRed()),
+                                        add(pixel->getGreen(),colour.getGreen()),
+                                        add(pixel->getBlue(),colour.getBlue()));
+                }
+            }
+        }
+        g.drawImage(mist,area.toFloat());
+        std::sort(cores.begin(),cores.begin()+count,[](const Core& a,const Core& b){return a.z<b.z;});
+        for(int i=0;i<count;++i){
+            auto c=cores[i];
+            float x=area.getX()+area.getWidth()*c.x,y=area.getY()+area.getHeight()*c.y;
+            float size=(1.f+.49f*c.z)*(.8f+.38f*c.light);
+            float r=3.1f*size, halo=r*17;
+            auto col=tint(c.head);
+            ColourGradient glow(col.withAlpha(.86f*c.light),x,y,col.withAlpha(0.f),x+halo,y,true);
+            glow.addColour(.12,col.withAlpha(.39f*c.light));
+            glow.addColour(.38,col.withAlpha(.115f*c.light));
+            g.setGradientFill(glow);g.fillEllipse(x-halo,y-halo,2*halo,2*halo);
+            g.setColour(col.interpolatedWith(Colours::white,.68f).withAlpha(c.light));
+            g.fillEllipse(x-r,y-r,2*r,2*r);
+        }
     }
     void waveform(Graphics& g) {
         int x=buffer.getX(), y=buffer.getY(), w=buffer.getWidth();
@@ -219,6 +321,11 @@ private:
         int cx=bounds.getCentreX(),cy=bounds.getCentreY();
         auto muted=ink(0x91aab3);
         int mode=view.getSelectedId();
+        if(mode==5){
+            nebula(g,bounds.expanded(25,0));
+            label(g,"CORE = GRAIN     /     COLOUR = HEAD     /     DUST = OUTPUT SPECTRUM",field.withTop(bounds.getBottom()),muted);
+            return;
+        }
         if(mode==2) {
             int split=w*(640-column)/640;
             g.drawImage(waterfall,x,y,split,h,column,0,640-column,192);
@@ -354,7 +461,7 @@ public:
         :AudioProcessorEditor(processor),tree(v),port(source) {
         setLookAndFeel(&skin);
         view.setComponentID("view"); patch.setComponentID("factory");
-        addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave"},1);
+        addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave","Nebula"},1);
         view.setSelectedId(1,dontSendNotification);
         addAndMakeVisible(fps); fps.addItemList({"15 fps","30 fps","60 fps"},1);
         fps.setSelectedId(2,dontSendNotification);
