@@ -91,7 +91,11 @@ void FxEditor::refreshRain()
             || (i>17 && !next[17]) || (i==18 && next[24]>.5f);
         c.main()->setEnabled (!locked && !idle);
         c.main()->setAlpha (idle ? .39f : 1.f);
-        if (i==0) c.label.setText (next[25]>.5f ? String ("Aika / jako") : String ("Aika"),dontSendNotification);
+        if (i==0)
+        {
+            c.label.setText (next[25]>.5f ? String ("Aika / jako") : String ("Aika"),dontSendNotification);
+            c.slider->setVisible (next[25]<=.5f);
+        }
         if (c.slider)
         {
             auto& props=c.slider->getProperties();
@@ -147,6 +151,15 @@ void FxEditor::paintRain (Graphics& g)
         g.setColour (muted.withAlpha (i%2 ? .09f : .19f)); g.drawVerticalLine (x,81,237);
         if (i%2==0) txt (ms(map.seconds*i/8.),x-40,237,80,18,muted,11,false,Justification::centred);
     }
+    if (sync)
+    {
+        auto b=algoCtrls[0]->slider->getBounds();
+        txt (ms(map.seconds),b.getX(),b.getY(),b.getWidth(),b.getHeight(),aqua,14,true,Justification::centred);
+    }
+    const int highlight = rainFocus==3 ? 0 : rainFocus==4 ? 1 :
+        (rainFocus==9 || rainFocus==11) ? 2 : (rainFocus==12 || rainFocus==13) ? 3 : -1;
+    if (highlight>=0)
+        card ({18,81+highlight*40,712,39},muted.withAlpha(.12f));
     for (int y : {120,141,181,220}) { g.setColour (muted.withAlpha (.20f)); g.drawHorizontalLine (y,left,left+span); }
     int near=-1, distance=10000;
     auto xOf=[&](int i){return left+roundToInt (span*map.taps[(size_t)i].time/map.seconds);};
