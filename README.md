@@ -385,3 +385,7 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 Jokainen Windows-koonti ajaa pluginval 1.0.4:n tasolla 5 ja AudioProben jokaiselle paketointilistan VST3:lle. Viiden ryhmän QA-artefakteissa ovat results.csv, results.json ja pluginikohtaiset lokit, myös osittaisen virheen yhteydessä. Validaattorin tai mittausajon epäonnistuminen estää jakelupaketin ja julkaisun. Mittausten huomautukset vaativat tulkintaa efektin tehtävän mukaan. DSP-reports sisältää erillisten C++-testien tulosteet.
 
 [Ohjeet, testisignaalit ja rajat](lib/kirjasto/tools/qa/README.md)
+
+Testaus ajaa myös pluginvalin tasolla 10. Tämän lisäajon löydökset näkyvät raportissa erillään tasosta 5.
+
+Pelkkä mittausskriptien päivitys voidaan testata uudelleen saman kehityshaaran aiemmilla Windows-binääreillä aloittamalla commit-viesti sanoilla `QA-uusinta 123456`, missä numero on alkuperäisen Build-ajon tunnus. Alkuperäisen ajon viiden Group-paketin ja AudioProben on oltava vielä saatavilla. Työ varmistaa saman haaran, lähteet ja kirjaston käännöksessä käytetyt tiedostot. Uusinta ei tee jakelupakettia. Tavallinen push, käsikäynnistys ja mainin koonti kääntävät kaiken uudelleen.
