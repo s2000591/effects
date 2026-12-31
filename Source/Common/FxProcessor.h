@@ -66,6 +66,7 @@ public:
     bool macroActive() const { return info.macro && raw ("macroOn") > 0.5f; }
     float macroValue() const { return info.macro ? raw ("macro") : 0.0f; }
 
+    std::atomic<float> displayBpm { 120.f };
     PluginInfo info;
     juce::AudioProcessorValueTreeState apvts;
 

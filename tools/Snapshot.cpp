@@ -7,6 +7,7 @@
 
 static void shoot (fxp::PluginInfo info, std::vector<int> algos, const juce::File& dir)
 {
+    dir.createDirectory();
     const auto name = info.name;
     fxp::FxProcessor p (std::move (info));
     for (int a : algos)
@@ -27,6 +28,17 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     juce::File dir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
     dir.createDirectory();
+    if (argc>2 && juce::String (argv[2])=="Sadekone")
+    {
+        fxp::PluginInfo info;
+        info.name="Sadekone"; info.defs=fxp::sadekoneAlgos(); info.syncDefault=true;
+        info.divDefault=13; info.macro=true; info.macroDefault=.3f; info.macroOnDefault=true;
+        info.mixDefault=.4f; info.accent=0xff4fc3c8;
+        shoot (info, {0}, dir);
+        info.macroDefault=.94f;
+        shoot (info, {0}, dir.getChildFile ("myrsky"));
+        return 0;
+    }
     fxp::PluginInfo k; k.name = "Kaiku"; k.defs = fxp::kaikuAlgos(); k.predelay = true; k.macro = true; k.accent = 0xff4fa3d9;
     shoot (std::move (k), { 0, 5, 7, 10, 15 }, dir);
     fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.macro = true; v.accent = 0xffe8893a;

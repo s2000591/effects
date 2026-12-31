@@ -49,6 +49,14 @@ private:
     int neededAlgoHeight (const AlgoDef& d) const;
     static bool isNote (const PSpec& p) { return p.type == PType::Toggle && p.id.size() >= 2 && p.id[0] == 'n' && std::isdigit ((unsigned char) p.id[1]); }
 
+    bool isRain() const { return proc.getInfo().name == "Sadekone"; }
+    void layoutRain();
+    void refreshRain();
+    void paintRain (juce::Graphics&);
+    std::array<float,30> rainValues {};
+    std::vector<bool> rainMask;
+    bool rainMacro=false;
+    int rainCursor=-1, rainFocus=-1;
     FxProcessor& proc;
     FxLook look;
     juce::Label title, desc;

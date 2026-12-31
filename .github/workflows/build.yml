@@ -29,7 +29,19 @@ jobs:
         with:
           submodules: true
       - name: Configure
-        run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON
+        run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON -DFX_BUILD_SNAPSHOT=ON
+      - name: Sadekone UI
+        if: matrix.group == 'Space'
+        run: |
+          cmake --build build --config Release --target Snapshot --parallel
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./build/Snapshot_artefacts/Release/Snapshot.exe rain-ui Sadekone
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'Space'
+        with:
+          name: Sadekone-Views
+          path: rain-ui/
+          if-no-files-found: error
       - name: Build group
         run: cmake --build build --config Release --target ${{ matrix.group }} --parallel
       - name: Build Hiukkanen editor test

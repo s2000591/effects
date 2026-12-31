@@ -292,6 +292,10 @@ Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yh
 
 ## Sadekone
 
+Aikajana näyttää yhden viivekierroksen tavoitearvot ennen ulostulon säätöjä. Turkoosin palkin paikka kertoo ajan ja korkeus suhteellisen tason. Sininen näyttää panoroinnin (vasen ylhäällä), keltainen suodintaajuuden ja violetti sävelsiirron. Osoita hanaa nähdäksesi luvut. Osoita säädintä lukeaksesi ohjeen.
+
+Tahdistus vaihtaa Aika-nupin Jaon käyttöön. Jako seuraa isännän tempoa 10 sekunnin rajaan asti. Makron ohjaamat timantilla merkityt säätimet näyttävät makron tavoitteen. Kytke makro pois muokataksesi niiden käsiasetuksia. Suodin ja kampa avaavat omat säätimensä reitityksen mukaan.
+
 Rainmakerissa jokaista 16 hanaa säädetään erikseen (taso, panorointi, suodin, sävel). Sadekoneessa hanat säädetään **kaarilla**:
 kuvio antaa paikat, ja kaaret liu'uttavat arvoja ensimmäisestä hanasta viimeiseen. Satunnaisuus heittää jokaista hanaa, ja sama
 **Siemen** tuottaa aina saman sateen. DSP on kirjastossa (`kfx::Sadekone`, `kfx::Monikampa`, `kfx::rytmiKuvio`).
@@ -310,7 +314,7 @@ kuvio antaa paikat, ja kaaret liu'uttavat arvoja ensimmäisestä hanasta viimeis
 ### Makro
 
 Iso **MAKRO**-nuppi liu'uttaa tilasta **A** tilaan **B**. Se ohjaa vain niitä säätimiä, joissa A ja B eroavat. Ne on merkitty
-◆-merkillä ja himmennetty, ja niiden arvoteksti näyttää soivan arvon. Muut säätimet toimivat normaalisti.
+◆-merkillä ja lukittu makron ollessa päällä, ja niiden arvoteksti näyttää soivan arvon. Muut säätimet toimivat normaalisti.
 
 - Tehtaan tilat: **A = tihku** (3 hanaa, tasainen, tumma ja kesy) ja **B = myrsky** (16 hanaa, Pisarat-kuvio, satunnaisuus,
   korkea resonanssi ja feedback, kirkas suodinkaari, sävelkaari +7). Aika, sävel, rae, siemen ja kampa eivät ole mukana.
