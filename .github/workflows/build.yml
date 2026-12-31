@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [Space, Mix, Colour, Motion]
+        group: [Space, Mix, Colour, Motion, Tutka]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,8 +55,8 @@ jobs:
           foreach ($plugin in Get-Content build/${{ matrix.group }}.txt) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
-      - name: Test Auto Gain and state recall in the built VST3 plugins
-        if: matrix.group == 'Mix'
+      - name: Test audio, sidechains and state recall in the built VST3 plugins
+        if: matrix.group == 'Mix' || matrix.group == 'Tutka'
         shell: pwsh
         run: ./build/MixHostTest_artefacts/Release/MixHostTest.exe (Resolve-Path dist).Path
       - uses: actions/upload-artifact@v4
@@ -78,7 +78,7 @@ jobs:
           path: dist
       - shell: pwsh
         run: |
-          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 23) { throw "Incomplete plugin set" }
+          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 29) { throw "Incomplete plugin set" }
           Copy-Item README.md dist/
           Copy-Item -Recurse docs dist/
       - uses: actions/upload-artifact@v4

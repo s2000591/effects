@@ -4,6 +4,12 @@
 
 | Tarve | VST3-kansion nimi | Koodi | Mitä kannattaa kokeilla |
 |---|---|---|---|
+| Häiritsevä sointi | Riivinrauta | Rii1 | Pysäytä kartta ja kuuntele erotus. |
+| Äänekkyys | Mastermittari | Mtr1 | Nollaa ennen koko kappaleen mittausta. |
+| Päällekkäisyys | Peitto | Pei1 | Tuo toinen raita sivuketjuun. |
+| Dynaaminen väistö | Vaisto | Vst9 | Ohjaa bassoa bassorummulla. |
+| Huippujen muotoilu | Leikkuri | Lek1 | Kuuntele erotus. |
+| A/B | Vertailu | Ver1 | Syötä referenssi sivuketjuun. |
 | Jälkikaiku | Kaiku | Kai1 | Kaikki 20 kaikua yhdessä. Spektrikaiussa kolme leveyskaistaa, Parvikaiussa oma 12 pisteen käyrä, Kuorokaiussa jäädytys ja Viritetyssä viritys. |
 | Toistot | Viive | Vii1 | 12 viivettä. Ilmakehä löytyy myös Kaiusta. |
 | Monihanaviive | Sadekone | Sad1 | 16 hanan sävelkorkeudet ja rytmit, kampa, palaute ja makro. |
@@ -15,7 +21,7 @@
 | Rumpujen muoto | Isku | Isk9 | Erottele aluke ja häntä. |
 | Kickin ja basson yhteissoitto | Vaihemittari | Vhm9 | [Ajoitus, polariteetti, vaihekierto ja erotus](Vaihemittari.md). |
 | Stereon tarkistus | Vaakataso | Vaa8 | Basson monotus, leveys ja korrelaatio. |
-| Huippujen hallinta | Katto | Kto8 | Ennakollinen näytehuippujen rajoitin. |
+| Huippujen hallinta | Katto | Kto8 | 3 ms ennakko, näytehuiput tai True peak 4x ja 8x. |
 | Studion väri | Vari | Var9 | Väri sisältää nauhan, putken, muuntajan ja konsolin sekä erillisen Exciter-tilan. |
 | Pedaalit | Saro | Sar9 | Särön 11 mallia. Fokus ja Kaista rajaavat säröön menevää taajuusaluetta. |
 | Aaltomuoto | Muotoilija | Muo9 | Käyrän muokkaus ja aaltojen taitto. |
@@ -80,4 +86,4 @@ cmake --build dsp --config Release
 ctest --test-dir dsp -C Release --output-on-failure
 ~~~
 
-Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 23 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.
+Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 29 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.

@@ -3,6 +3,7 @@
 #include <array>
 #include "../Common/AutoGain.h"
 #include <cmath>
+#include "Mastering.h"
 
 namespace mixbus {
 inline float amp(float db){return std::pow(10.f,db*.05f);}
@@ -39,10 +40,13 @@ struct Engine {
     Values v{};
     mixdsp::AutoGain stereoMatch;
     int style=clean;
+    kfx::inspect::Ceiling tp;
+    int tpMode=0;
+    float tpMix=0;
     float rmsPower=0,rmsRate=0,memory=0,charge=0,colour=0,drive=0;
     void prepare(double rate){
         *this=Engine{};sr=float(rate);delay=std::clamp(int(sr*.003f),1,2047);
-        stereoMatch.prepare(rate);
+        stereoMatch.prepare(rate);tp.prepare(rate);
         smoothing=1-std::exp(-200/sr);agc=1-std::exp(-1.6f/sr);
     }
     void configure(const Values& settings,int kind,int selected=clean){
@@ -60,11 +64,11 @@ struct Engine {
         if(kind==1){filter=1-std::exp(-6.283185f*v[1]/sr);level=amp(v[3]);}
         if(kind==2){level=amp(v[0]);limit=amp(v[1]);release=pole(v[2]);}
     }
-    void process(float& l,float& r,int kind,bool autoGain,bool difference){
+    void process(float& l,float& r,int kind,bool autoGain,bool difference,bool external=false,float sl=0,float srgt=0){
         if(!std::isfinite(l))l=0;
         if(!std::isfinite(r))r=0;
         if(kind==0){
-            float input[2]={l,r},peak=0;
+            float input[2]={external?sl:l,external?srgt:r},peak=0;
             for(int i=0;i<2;i++){
                 hp[i]+=filter*(input[i]-hp[i]);
                 peak=std::max(peak,std::abs(input[i]-(v[5]>0?hp[i]:0.f)));
@@ -138,6 +142,10 @@ struct Engine {
             l=std::clamp(buffer[0][pos]*gain,-limit,limit);
             r=std::clamp(buffer[1][pos]*gain,-limit,limit);
             buffer[0][pos]=a;buffer[1][pos]=b;pos=(pos+1)%delay;
+            auto safe=tp.tick({a,b},limit,release,tpMode==2?8:4);
+            tpMix=std::clamp(tpMix+(tpMode?1.f:-1.f)/delay,0.f,1.f);
+            l+=tpMix*(safe.l-l);r+=tpMix*(safe.r-r);
+            gr=-db(gain+tpMix*(tp.env-gain));
         }
     }
 };

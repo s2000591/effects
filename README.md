@@ -1,4 +1,6 @@
-# Effects 0.9.1 · 23 VST3-efektiä
+# Effects 0.9.1 · 29 VST3-efektiä
+
+[Riivinraudan ja muiden miksaustyökalujen käyttö](docs/Miksaus.md) · [Työjono](docs/Tyojono-miksaus.md)
 
 **[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
 
@@ -159,9 +161,7 @@ Vaakataso näyttää stereokorrelaation. Vasemmalle punaiselle painuva mittari v
 monossa häviävistä äänistä. Tarkista Mono- ja Sivut-asennoilla ja palauta Stereo ennen vientiä.
 Mono alle vaimentaa sivusignaalia loivasti valitun jakotaajuuden alapuolella. Nolla ohittaa suodatuksen.
 
-Katto on stereoihin linkitetty näytehuippurajoitin 3 ms ennakolla. Kokeile kattoa −1 dBFS.
-Tulokäyrä on sisäänmenovahvistuksen jälkeen. Rajoitin ei mittaa näytteiden välisiä
-true peak -huippuja eikä korvaa LUFS-mittausta.
+Katto linkittää stereokanavat ja ennakoi noin 3 ms. Oletus on näytehuippu. Valitse True peak 4x tai 8x näytteiden välisten huippujen arviointiin. Tulokäyrä näyttää signaalin sisäänmenovahvistuksen jälkeen. Mittaa äänekkyys erikseen Mastermittarilla.
 
 ## Puristimen perustoiminnot
 
@@ -333,7 +333,7 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 23 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 29 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 
