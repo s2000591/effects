@@ -18,6 +18,11 @@ jobs:
       - run: cmake -B dsp -DFX_DSP_ONLY=ON -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build dsp --parallel 2
       - run: ctest --test-dir dsp --output-on-failure
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DSP-reports
+          path: dsp/Testing/Temporary/LastTest.log
   windows:
     strategy:
       fail-fast: false
@@ -66,8 +71,68 @@ jobs:
           if-no-files-found: error
           retention-days: 2
 
+  probe:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON
+      - run: cmake --build build --config Release --target AudioProbe --parallel 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AudioProbe
+          path: build/lib/kirjasto/tools/qa/AudioProbe_artefacts/Release/AudioProbe.exe
+          if-no-files-found: error
+          retention-days: 2
+
+  qa:
+    needs: [probe, windows]
+    if: ${{ !cancelled() && needs.probe.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [Space, Mix, Colour, Motion, Tutka]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - uses: actions/download-artifact@v4
+        with:
+          name: AudioProbe
+          path: tools-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: Group-${{ matrix.group }}
+          path: dist
+      - name: Fetch and verify pluginval 1.0.4
+        run: ./lib/kirjasto/tools/qa/pluginval.ps1 -Destination tools-bin
+      - name: Validate every bundle and measure audio
+        shell: pwsh
+        run: |
+          $env:OPENBLAS_NUM_THREADS = "1"
+          python lib/kirjasto/tools/qa/run.py --pluginval tools-bin/pluginval.exe --probe tools-bin/AudioProbe.exe --dir dist --out reports
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: QA-${{ matrix.group }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
+
   package:
-    needs: [windows, dsp]
+    needs: [windows, dsp, qa]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

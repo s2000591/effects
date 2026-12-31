@@ -8,6 +8,7 @@
 |---|---|
 | Kaiut ja viiveet | Kaiku (20), Viive (12), Sadekone |
 | Resonanssit ja rakeet | Takaisku (9), Hiukkanen |
+| Mittaus ja viimeistely | Riivinrauta, Mastermittari, Peitto, Väistö, Leikkuri, Vertailu |
 | Miksaus | Vaihemittari, Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
 | Väri ja särö | Väri, Särö, Muotoilija |
 | Liike ja suodatus | Keinu, Liike, Avaruus, Suodin, Tulivuori |
@@ -378,3 +379,9 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 ### 0.1.0 (1.12.2026)
 
 - Ensimmäinen versio: Kaiku (13 algoritmia) ja Viive (12 algoritmia). Uudet algoritmit tähän versioon: Sali, Levy, Huone, Jousi, Musta aukko, Perusviive, Diffuusioviive, Aikakone ja Ilmakehä.
+
+## Laadunvarmistus
+
+Jokainen Windows-koonti ajaa pluginval 1.0.4:n tasolla 5 ja AudioProben jokaiselle paketointilistan VST3:lle. Viiden ryhmän QA-artefakteissa ovat results.csv, results.json ja pluginikohtaiset lokit, myös osittaisen virheen yhteydessä. Validaattorin tai mittausajon epäonnistuminen estää jakelupaketin ja julkaisun. Mittausten huomautukset vaativat tulkintaa efektin tehtävän mukaan. DSP-reports sisältää erillisten C++-testien tulosteet.
+
+[Ohjeet, testisignaalit ja rajat](lib/kirjasto/tools/qa/README.md)
