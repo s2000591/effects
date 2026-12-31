@@ -63,7 +63,7 @@ function(fx_plugin NAME CODE DIR)
         set(categories Fx Reverb Delay)
     endif()
     juce_add_plugin(${NAME}
-        COMPANY_NAME "s2000591"
+        COMPANY_NAME "Attic Workshop"
         PRODUCT_NAME "${NAME}"
         IS_SYNTH FALSE
         NEEDS_MIDI_INPUT TRUE
@@ -92,7 +92,7 @@ endfunction()
 
 function(insert_fx name code category)
     juce_add_plugin(${name}
-        COMPANY_NAME "s2000591" PRODUCT_NAME "${name}"
+        COMPANY_NAME "Attic Workshop" PRODUCT_NAME "${name}"
         PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE ${code}
         IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE FORMATS VST3
         VST3_CATEGORIES Fx ${category})
@@ -143,7 +143,7 @@ if(FX_BUILD_SNAPSHOT)
 endif()
 
 juce_add_plugin(Hiukkanen
-    COMPANY_NAME "s2000591" PRODUCT_NAME "Hiukkanen"
+    COMPANY_NAME "Attic Workshop" PRODUCT_NAME "Hiukkanen"
     PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE Hiu1
     IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE FORMATS VST3
     VST3_CATEGORIES Fx Delay)
@@ -158,7 +158,7 @@ if(FX_BUILD_TESTS)
     add_test(NAME HiukkanenUI COMMAND HiukkanenEditorTest)
 endif()
 juce_add_plugin(Puristin
-    COMPANY_NAME "s2000591" PRODUCT_NAME "Puristin"
+    COMPANY_NAME "Attic Workshop" PRODUCT_NAME "Puristin"
     PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE Pur7
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE FORMATS VST3
     VST3_CATEGORIES Fx Dynamics)
@@ -167,7 +167,7 @@ target_compile_definitions(Puristin PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JU
 target_link_libraries(Puristin PRIVATE juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
 function(mixing_fx name code category source kind)
     juce_add_plugin(${name}
-        COMPANY_NAME "s2000591" PRODUCT_NAME "${name}"
+        COMPANY_NAME "Attic Workshop" PRODUCT_NAME "${name}"
         PLUGIN_MANUFACTURER_CODE S2k5 PLUGIN_CODE ${code}
         IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE FORMATS VST3
         VST3_CATEGORIES Fx ${category})
