@@ -48,6 +48,16 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
     DROPS näyttää ryhmien määrän, CONTACTS ja SPLITS tapahtumat käynnistyksestä.
     Malli tarkistaa lähinaapurit 200 kertaa sekunnissa. Kamera ei muuta
     törmäyksiä. Lisärakeet (höyry ja salamat) eivät itse liimaudu.
+  - Kun COLLIDE on päällä, CHARGE säätelee paikallista vetoa ja hylkimistä.
+    Tavalliset rakeet syntyvät vuorotellen plus- ja miinusmerkkisinä. Turkoosi viiva
+    kuvaa vetoa ja oranssi hylkimistä. Lähietäisyydellä toistensa ohi liikkuvat
+    vastakkaismerkkiset rakeet kasvattavat yhteistä varausta. Täysi mittari purkautuu
+    voimakkaimman kohtaamisen kohdalla, sytyttää kahden lukupään tai saman pään
+    välähdyksen ja laukaisee lyhyet korkeat rakeet. ARCS laskee nämä purkaukset.
+    BOLT tuottaa satunnaisia salamoita tästä riippumatta. Kokeile aluksi BOLT 0,
+    CHARGE 1 ja Avaruuspöly. Hiljaisessa tai harvassa kentässä purkauksia voi
+    syntyä harvoin. FIELD kaartaa eri etumerkkien liikeratoja vastakkaisiin suuntiin.
+    FIELDin etumerkki vaihtaa kaarteen suunnan. Kentät toimivat myös editori suljettuna.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -58,7 +68,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 60 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 62 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus

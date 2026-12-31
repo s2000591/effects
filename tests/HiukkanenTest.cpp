@@ -133,4 +133,34 @@ int main(){
     rain.p.collide=false;
     run(48000);
     require(!picture.contact && !picture.clusters,"contact bypass");
+
+    rain.prepare(48000);
+    rain.p.collide=true;
+    rain.p.charge=1;rain.p.field=-.55f;
+    for(auto& h:rain.p.h)h.enabled=false;
+    run(48000);
+    require(!picture.discharges,"empty space discharged");
+    for(auto& h:rain.p.h){h.enabled=true;h.size=440;h.spread=.55f;h.density=48;h.gain=.14f;}
+    // No random bolts. Opposite neighbours must generate the first arc.
+    bool plus=false,minus=false,pull=false,push=false,heard=false;
+    for(int j=0;j<300;j++){
+        run(480);
+        int signs[256]{};
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            signs[d.slot]=d.sign;
+            plus|=d.sign>0;minus|=d.sign<0;
+            heard|=d.kind>=2;
+        }
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            if(d.peer<0)continue;
+            pull|=signs[d.peer]*d.sign<0;push|=signs[d.peer]*d.sign>0;
+        }
+        require(picture.potential>=0 && picture.potential<=1,"charge bounds");
+    }
+    require(plus && minus && pull && push && heard && picture.discharges,"field interaction");
+    auto arcs=picture.discharges;
+    rain.p.charge=0;run(96000);
+    require(!picture.potential && !picture.arc.light && arcs==picture.discharges,"magnet alone discharged");
 }

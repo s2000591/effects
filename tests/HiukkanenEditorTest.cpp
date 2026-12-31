@@ -19,7 +19,7 @@ int main() {
     processor.prepareToPlay(48000,800);
     std::cerr<<"Opening editor, parameters: "<<processor.getParameters().size()<<std::endl;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
-    if(!editor || processor.getParameters().size()!=60) return 1;
+    if(!editor || processor.getParameters().size()!=62) return 1;
     auto& ui=static_cast<hiu::Editor&>(*editor);
     auto* preset=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("factory"));
     auto* view=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("view"));
@@ -27,6 +27,7 @@ int main() {
     std::cerr<<"Menus OK"<<std::endl;
     juce::AudioBuffer<float> in(2,800);
     juce::MidiBuffer midi;
+    bool arcSaved=false;
     for(int tick=0;tick<1860;tick++){
         if(tick==0 || tick==900)
             preset->setSelectedId(tick==0?1:3,juce::sendNotificationSync);
@@ -50,6 +51,7 @@ int main() {
             auto* s=dynamic_cast<juce::Slider*>(ui.findChildWithID("p"+juce::String(n)));
             if(s) s->setValue(v,juce::sendNotificationSync);
         };
+        if(tick==560){setWeather(60,1);setWeather(61,-.58);}
         if(tick==670){setWeather(50,0);setWeather(53,-1);}
         if(tick==755){setWeather(53,1);setWeather(54,1);}
         if(tick==807){setWeather(56,.92);setWeather(55,.7);}
@@ -72,6 +74,11 @@ int main() {
             if(!save(ui,"Orbit-Expanded")) return 11;
             toggle->onClick();
         }
+        if(tick==576 && !save(ui,"Charge"))return 22;
+        if(!arcSaved && ui.arcCount()){
+            if(!save(ui,"Arc"))return 23;
+            arcSaved=true;
+        }
         if(tick==559 && !save(ui,"Bounce"))return 20;
         if(tick==640 && !save(ui,"Droplets"))return 21;
         if(tick==669){
@@ -87,6 +94,7 @@ int main() {
         if(tick==811 && !save(ui,"Storm"))return 18;
         if(tick==899 && !save(ui,"Spectrum")) return 5;
     }
+    if(!arcSaved)return 24;
     if(!save(ui,"Weave")) return 6;
     ui.setSize(940,680);
     if(!save(ui,"Small")) return 7;
@@ -96,5 +104,5 @@ int main() {
     if(!editor) return 8;
     editor.reset();
     processor.releaseResources();
-    std::cout<<"Hiukkanen editor: 60 parameters, five views, resize and reopen OK\n";
+    std::cout<<"Hiukkanen editor: 62 parameters, five views, resize and reopen OK\n";
 }

@@ -22,6 +22,7 @@ struct Params {
     float temp=0,vapour=0,bolt=0,gravity=0;
     bool cycle=false,collide=false;
     float bond=.18f;
+    float charge=0,field=0;
     std::array<float,4> pan{};
     float rain=0,wind=0,dry=3;
 };
@@ -29,7 +30,7 @@ class Engine {
     struct Body {
         float x=0,y=0,vx=0,vy=0,hit=0,cool=0;
         float left=0,right=0,targetL=0,targetR=0;
-        int bond=-1;
+        int bond=-1,sign=1,peer=-1;
     };
     struct Cluster {
         int n=0;
@@ -95,6 +96,66 @@ class Engine {
             if(note<0)return;
         }
         burst(i,note,gain,false,kind,side);
+    }
+    unsigned polarity=0,discharges=0;
+    float potential=0,refractory=0;
+    Display::Arc arc{};
+    // Local soft-core force, followed by a velocity rotation perpendicular
+    // to the field. The latter preserves speed for either sign of charge.
+    void fields(){
+        constexpr float dt=.005f;
+        arc.light=std::max(0.f,arc.light-dt*4.5f);
+        refractory=std::max(0.f,refractory-dt);
+        if(!p.collide || (p.charge==0 && p.field==0)){
+            potential=0;arc.light=0;return;
+        }
+        float angle=dt*18*p.field, cs=std::cos(angle),sn=std::sin(angle);
+        int cells[100]{};
+        float work=0,best=0;
+        int from=-1,to=-1;
+        for(int i=0;i<256;++i){
+            auto& g=pool[i]; auto& b=g.body;
+            b.peer=-1;
+            if(!g.left || g.kind || !p.h[g.head].enabled || b.bond>=0 || motion[g.head].ice>.5f)continue;
+            float dx=b.vx;
+            b.vx=cs*dx-sn*b.sign*b.vy;
+            b.vy=sn*b.sign*dx+cs*b.vy;
+            if(!p.charge)continue;
+            int cell=11+int((b.x+1)*4)+10*int((b.y+1)*4);
+            float rr=.25f*.25f;
+            for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+                int k=cells[cell+10*y+x]-1;
+                if(k<0)continue;
+                auto& a=pool[k].body;
+                float r=(b.x-a.x)*(b.x-a.x)+(b.y-a.y)*(b.y-a.y);
+                if(r<rr){rr=r;b.peer=k;}
+            }
+            cells[cell]=i+1;
+            if(b.peer<0)continue;
+            auto& a=pool[b.peer].body;
+            float x=b.x-a.x,y=b.y-a.y;
+            float closeness=1-16*rr;
+            float kick=dt*4*p.charge*b.sign*a.sign*closeness/(rr+.004f);
+            b.vx+=x*kick;b.vy+=y*kick;a.vx-=x*kick;a.vy-=y*kick;
+            if(b.sign!=a.sign){
+                float friction=closeness*std::min(5.f,std::abs(a.vx-b.vx)+std::abs(a.vy-b.vy));
+                work+=friction;
+                if(friction>best){best=friction;from=i;to=b.peer;}
+            }
+        }
+        for(auto& g:pool) if(g.left && !g.kind){
+            auto& b=g.body;
+            b.vx=std::clamp(b.vx,-9.f,9.f);b.vy=std::clamp(b.vy,-9.f,9.f);
+        }
+        if(!p.charge)potential=0;
+        else if(!refractory)
+            potential=std::clamp(potential+dt*(p.charge*std::min(3.2f,.17f*work)-.14f),0.f,1.f);
+        if(from<0 || potential<1.f)return;
+        auto& a=pool[from]; auto& b=pool[to];
+        arc={a.body.x,a.body.y,b.body.x,b.body.y,1};
+        ++discharges;potential=0;refractory=.24f;
+        motion[a.head].flash=motion[b.head].flash=1;
+        fragment(a.head,2,.42f,-.91f);fragment(b.head,3,.42f,.91f);
     }
     void collisions(){
         constexpr float dt=.005f;
@@ -263,6 +324,7 @@ class Engine {
             m.x+=dt*m.v;
             if(std::abs(m.x)+std::abs(m.v)<1.e-6f && !p.wind) m.x=m.v=0;
         }
+        fields();
         if(p.collide) collisions();
     }
     void burst(int i, int note, float vel, bool backwards,int kind=0,float side=0) {
@@ -291,6 +353,7 @@ class Engine {
             g.l=vel*std::sqrt(1-pan); g.r=vel*std::sqrt(1+pan);
             auto& b=g.body;b={};
             b.left=b.targetL=g.l;b.right=b.targetR=g.r;
+            if(!kind)b.sign=(polarity++ & 1u)?-1:1;
             b.x=pan*.94f;
             b.y=std::clamp(-h.tune/40.f+.24f*std::sin(gust+i*2.f+pan*3),-.85f,.85f);
             b.vx=(backwards?-1.f:1.f)*1.6f-2*pan;
@@ -331,6 +394,7 @@ public:
         for(int i=0;i<4;i++) if(mask&(1<<i)) launch(i);
     }
     void capture(Display& d) const noexcept {
+        d.potential=potential;d.arc=arc;d.discharges=discharges;
         d.contact=contact;d.impacts=impacts;d.splits=splits;d.clusters=0;
         if(p.collide) for(auto& c:clusters) if(c.n>1&&!c.breakUp)++d.clusters;
         d.heat=heat; d.gravity=p.gravity; d.count=0; d.drops=drops;
@@ -360,7 +424,9 @@ public:
             d.dots[d.count++]={(r-l)/std::max(l+r,1.e-20f),float(g.step),
                 1-t,float(g.length/rate),w*w*p.h[g.head].gain*std::sqrt(.5f*(r+l)),
                 float(distance/rate),g.head,g.kind,g.body.x,g.body.y,
-                g.body.hit*contact,p.collide?g.body.bond:-1};
+                g.body.hit*contact,p.collide?g.body.bond:-1,
+                p.collide && !g.kind && (p.charge || p.field)?g.body.sign:0,
+                int(&g-pool.data()),p.collide && p.charge?g.body.peer:-1};
         }
     }
     void prepare(double sr) {
@@ -370,7 +436,7 @@ public:
         rate=sr; buf.resize(size_t(sr*30)+8);
         for(unsigned i=0;i<4;i++) rows[i]=1u<<(10+i);
     }
-    void silence() { notes.fill(0); pool.fill({}); last={}; }
+    void silence() { potential=0;arc={};refractory=0;notes.fill(0); pool.fill({}); last={}; }
     void key(int k,float vel) {
         if(k>=0 && k<128) notes[k]=vel;
         if(vel>0) for(int i=0;i<4;i++) if(p.h[i].midi && p.h[i].mode==Cloud) wait[i]=0;

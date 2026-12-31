@@ -6,6 +6,10 @@
 namespace hiu {
 struct Drop { int head=0; float time=-1,side=0; };
 struct Display {
+    struct Arc { float x=0,y=0,u=0,v=0,light=0; };
+    Arc arc{};
+    float potential=0;
+    unsigned discharges=0;
     int clusters=0;
     unsigned impacts=0,splits=0;
     float contact=0;
@@ -13,7 +17,7 @@ struct Display {
     float heat=0,gravity=0;
     std::array<Drop,16> drops{};
     std::array<float,4> moisture{},offset{};
-    struct Dot { float pan, speed, progress, duration, level, age; int head; int kind=0; float x=0,y=0,hit=0; int bond=-1; };
+    struct Dot { float pan, speed, progress, duration, level, age; int head; int kind=0; float x=0,y=0,hit=0; int bond=-1; int sign=0,slot=-1,peer=-1; };
     std::array<Dot,256> dots{};
     int count=0;
     float seconds=0, bpm=120, sampleRate=48000;
