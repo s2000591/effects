@@ -53,7 +53,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     const PluginInfo& getInfo() const { return info; }
-    int currentAlgo() const { return (int) apvts.getRawParameterValue ("algo")->load(); }
+    int currentAlgo() const { return pAlgo ? (int) pAlgo->load() : 0; }
     void resetAlgoToDefaults (int algo);
 
     // --- makro (vain kun info.macro) ---

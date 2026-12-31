@@ -29,6 +29,8 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -73,6 +75,7 @@ private:
 
     FxEngine engine;
     juce::AudioBuffer<float> scBuf;
+    void render (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypass);
     kh::SafetyChain safety;
     std::vector<std::vector<std::atomic<float>*>> algoParams;
     std::atomic<float>* pAlgo = nullptr;

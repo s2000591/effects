@@ -154,7 +154,11 @@ tarkassa tilassa 64. Näyttö käyttää aina 64 mittauspistettä.
 Tasoitus hillitsee tavoitteen ylityksiä, Naapurit pehmentää vierekkäisten alueiden eroja,
 Resonanssit hillitsee paikallisia huippuja ja Hännät nostaa tavoitteen alittavia yksityiskohtia.
 Kokeile Liioittelua pienellä Tasoituksella ja Resonanssit nollassa. Jätä ulostuloon tilaa.
-Viive 2048 näytettä (42,7 ms / 48 kHz) ilmoitetaan isännälle.
+Kaistat määräytyvät hertseinä. FFT-pisteiden teho jaetaan viereisille kaistoille.
+Isännälle ilmoitettu viive on 2048 näytettä taajuuksilla 44,1 ja 48 kHz,
+4096 taajuuksilla 88,2 ja 96 kHz sekä 8192 taajuuksilla 176,4 ja 192 kHz.
+Tämä vastaa noin 43–46 ms. Opeta vanhojen asetusten jäädytetty vertailukäyrä
+uudelleen, koska kaistojen rajat ovat muuttuneet.
 
 ### Vaakataso ja Katto
 
@@ -389,3 +393,7 @@ Jokainen Windows-koonti ajaa pluginval 1.0.4:n tasolla 5 ja AudioProben jokaisel
 Testaus ajaa myös pluginvalin tasolla 10. Tämän lisäajon löydökset näkyvät raportissa erillään tasosta 5.
 
 Pelkkä mittausskriptien päivitys voidaan testata uudelleen saman kehityshaaran aiemmilla Windows-binääreillä aloittamalla commit-viesti sanoilla `QA-uusinta 123456`, missä numero on alkuperäisen Build-ajon tunnus. Alkuperäisen ajon viiden Group-paketin ja AudioProben on oltava vielä saatavilla. Työ varmistaa saman haaran, lähteet ja kirjaston käännöksessä käytetyt tiedostot. Uusinta ei tee jakelupakettia. Tavallinen push, käsikäynnistys ja mainin koonti kääntävät kaiken uudelleen.
+
+Ohitustestissä vertailukohta on sisäänmeno siirrettynä isännälle ilmoitetun viiveen verran. Katto, Spektriprässi, Särö, Suodin, Väri ja Muotoilija pitävät käsittelyn käynnissä myös isännän ohituksen aikana, jotta viivelinja ei katkea. Ohitus ei näissä vapauta koko laskentakuormaa. Tarkista raportista sekä bypass_samples että bypass_err_dbfs.
+
+SpectrumTest tarkistaa lisäksi Spektriprässin ohituksen kesken soiton ja vaatii 1 kHz:n sinin tasoeron jäävän alle 1 dB:n näytetaajuuksilla 44,1–192 kHz. Muiden taajuuksien erot voivat olla suurempia.

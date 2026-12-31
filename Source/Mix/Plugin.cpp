@@ -99,10 +99,21 @@ struct Processor final:AudioProcessor {
         wasQuick=false;
 #endif
         engine.prepare(rate);plot.prepare(rate);
+#if MIX_KIND == 2
+        dry.assign(engine.delay,{});
+#endif
         if(kind==2)setLatencySamples(engine.delay);
     }
+#if MIX_KIND == 2
+    std::vector<kfx::inspect::Stereo> dry;
+#endif
     void releaseResources()override{}
-    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{
+    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,false);}
+#if MIX_KIND == 2
+    using AudioProcessor::processBlockBypassed;
+    void processBlockBypassed(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,true);}
+#endif
+    void render(AudioBuffer<float>& buffer,bool bypass){
         ScopedNoDenormals guard;
         Values v{};
         for(int i=0;i<num;i++)v[i]=raw[i]->load();
@@ -126,6 +137,13 @@ struct Processor final:AudioProcessor {
         float maximum=0;
         for(int i=0;i<buffer.getNumSamples();i++){
             float a=l[i],b=r[i];
+#if MIX_KIND == 2
+            // The limiter delay holds post-trim audio. Keep raw input on the same clock.
+            const auto delayed=dry[engine.pos];
+            dry[engine.pos]={a,b};
+#else
+            (void)bypass;
+#endif
             float input=kind==2?std::max(std::abs(engine.buffer[0][engine.pos]),std::abs(engine.buffer[1][engine.pos])):
                       std::max(std::abs(a),std::abs(b));
 #if MIX_KIND == 0
@@ -137,6 +155,9 @@ struct Processor final:AudioProcessor {
             float reduction=engine.gr;
 #if MIX_KIND == 0
             if(fast)reduction=quickMode.gainReductionDb();
+#endif
+#if MIX_KIND == 2
+            if(bypass){a=delayed.l;b=delayed.r;}
 #endif
             l[i]=a;r[i]=b;
             maximum=std::max(maximum,input);

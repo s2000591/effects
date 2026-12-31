@@ -30,16 +30,19 @@ struct Processor final:AudioProcessor {
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
         for(int i=0;i<7;i++)raw[i]=state.getRawParameterValue(ids[i]);
         for(int i=0;i<64;i++){level[i]=-120;gain[i]=0;curve[i]=saved[i]=-100;}
-        setLatencySamples(Engine::N);
+        setLatencySamples(engine.N);
     }
     const String getName()const override{return "Spektriprässi";}
     bool isBusesLayoutSupported(const BusesLayout& b)const override{
         auto set=b.getMainOutputChannelSet();
         return set==b.getMainInputChannelSet()&&(set==AudioChannelSet::stereo()||set==AudioChannelSet::mono());
     }
-    void prepareToPlay(double rate,int)override{engine.prepare(rate);learned=0;setLatencySamples(Engine::N);}
+    void prepareToPlay(double rate,int)override{engine.prepare(rate);learned=0;setLatencySamples(engine.N);}
     void releaseResources()override{}
-    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{
+    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,false);}
+    using AudioProcessor::processBlockBypassed;
+    void processBlockBypassed(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,true);}
+    void render(AudioBuffer<float>& buffer,bool bypass){
         ScopedNoDenormals guard;
         if(restart.exchange(false))engine.resetLearn();
         Params s;
@@ -52,10 +55,10 @@ struct Processor final:AudioProcessor {
         if(s.frozen)for(int i=0;i<64;i++)s.target[i]=saved[i].load();
         auto* l=buffer.getWritePointer(0);
         auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
-        for(int i=0;i<buffer.getNumSamples();i++)engine.process(l[i],r[i],s);
+        for(int i=0;i<buffer.getNumSamples();i++)engine.process(l[i],r[i],s,bypass);
         for(int i=0;i<64;i++){level[i]=engine.level[i];gain[i]=engine.gain[i];curve[i]=engine.reference[i];}
         compensation=engine.compensation.correctionDb();
-        learned=int(engine.frames*double(Engine::H)*1000/getSampleRate());
+        learned=int(engine.frames*double(engine.H)*1000/getSampleRate());
     }
     void hold(){
         if(frozen){frozen=false;restart=true;}
@@ -69,7 +72,7 @@ struct Processor final:AudioProcessor {
     AudioProcessorEditor* createEditor()override;
     bool acceptsMidi()const override{return false;}
     bool producesMidi()const override{return false;}
-    double getTailLengthSeconds()const override{return 2.*Engine::N/std::max(1.,getSampleRate());}
+    double getTailLengthSeconds()const override{return 2.*engine.N/std::max(1.,getSampleRate());}
     int getNumPrograms()override{return 1;}
     int getCurrentProgram()override{return 0;}
     void setCurrentProgram(int)override{}

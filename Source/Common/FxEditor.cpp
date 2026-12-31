@@ -187,7 +187,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     for (auto& d : info.defs) names.add (String::fromUTF8 (d.name.c_str()));
     algoBox.addItemList (names, 1);
     algoBox.setTooltip ("Algoritmi. Vaihto häivyttää vanhan ulos ja uuden sisään (~40 ms). Jokainen algoritmi muistaa omat säätönsä");
-    algoAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, "algo", algoBox);
+    if (names.size() > 1) algoAtt = std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, "algo", algoBox);
     addAndMakeVisible (algoBox);
     prevBtn.onClick = [this] { step (-1); };
     nextBtn.onClick = [this] { step (1); };

@@ -249,7 +249,7 @@ public:
                 draw(primary.level[i],aqua,0);draw(secondary.level[i],warm,3.5f);
             }
             for(int f:{40,100,250,500,1000,2000,4000,8000,16000})text(28+(int)(rowFor(f)*8.15),411,66,String(f),muted,12);
-            text(40,446,895,tool==duck?String::fromUTF8("Väistö   ")+level(p.meter)+" dB":tool==reference?"RMS-korjaus   "+level(p.match.load()?p.meter.load():0.f)+" dB    /    A ja B tulevat eri tuloista":String::fromUTF8("4× ylinäytteistys    /    32 näytteen viive"),ink);
+            text(40,446,895,tool==duck?String::fromUTF8("Väistö   ")+level(p.meter)+" dB":tool==reference?"RMS-korjaus   "+level(p.match.load()?p.meter.load():0.f)+" dB    /    A ja B tulevat eri tuloista":String::fromUTF8("16× ylinäytteistys    /    32 näytteen viive"),ink);
         }
         for(int i=0;i<num;++i)text(34+i*std::min(450,944/num),490,174,String::fromUTF8(defs[i].label),muted);
     }
