@@ -1,6 +1,7 @@
 #pragma once
 #include "../Common/AlgoCore.h"
 #include "Takaisku.h"
+#include "Materials.h"
 
 namespace fxp {
 class Resonant final : public Algo {
@@ -59,6 +60,7 @@ inline std::vector<AlgoDef> takaiskuAlgos(){
         if(i)d.macroB.emplace_back("body",.86f);
         defs.push_back(std::move(d));
     }
+    appendMaterials(defs);
     return defs;
 }
 }

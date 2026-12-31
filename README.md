@@ -1,4 +1,19 @@
-# Effects
+# Effects 0.9.0 · 22 VST3-efektiä
+
+**[Kokoelma, käyttöohjeet ja siirtyminen vanhoista versioista](docs/Efektijako.md)**
+
+| Käyttö | Pluginit |
+|---|---|
+| Kaiut ja viiveet | Kaiku (20), Viive (12), Sadekone |
+| Resonanssit ja rakeet | Takaisku (9), Hiukkanen |
+| Miksaus | Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
+| Väri ja särö | Väri, Särö, Muotoilija |
+| Liike ja suodatus | Keinu, Liike, Avaruus, Suodin, Tulivuori |
+| Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
+
+Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
+
+**Ennen päivitystä** säilytä vanhat Väri, Keinu, Oudot, Liike ja Outo. Kolmen samannimisen pluginin VST3-tunniste vaihtui. Katso [siirto-ohje ja erillinen yhteensopivuuskäännös](docs/Efektijako.md#vanhojen-projektien-siirto).
 
 ## Hiukkanen – oma editori
 
@@ -150,19 +165,9 @@ Yhteinen 30 s rengaspuskuri, neljä itsenäistä lukupäätä ja enintään 256 
 
 
 
-Valmiit efektipluginit (VST3, Windows). DSP tulee [kirjastosta](https://github.com/s2000591/kirjasto) (`lib/kirjasto`, git-submoduli).
+## Kaiku, Viive, Sadekone ja Takaisku
 
-| Plugin | Mitä |
-|---|---|
-| **Takaisku** | Kieli, Lasi, Solukko, Elinkaari ja Hengitys. Valitse myös muunnos ja sen sijainti. |
-| **Väri** (Vari.vst3) | Nauha, putki, muuntaja, konsoli, säröpedaalit ja aaltomuokkaus |
-| **Keinu** | Ensemble, Juno-chorus, phaser, flanger, autowah, taajuussiirto, trancegate, kiertorata ja moodiresonaattori |
-| **Oudot** | Rakeet, sointukielet, venytys, hajoava silmukka, kuiskaaja, varjo, elämä, modeemi ja tulivuori |
-| **Kaiku** | 20 vaihdettavaa kaikualgoritmia |
-| **Viive** | 12 vaihdettavaa delay-algoritmia |
-| **Sadekone** | Intellijel Rainmaker -henkinen 16 hanan rytmiviive ja kampa-resonaattori (yksinkertaistettu) |
-
-Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritmeja on yksi):
+Yhteisen rungon säätimet vaihtelevat algoritmin mukaan.
 
 - **Algoritmi**: valitsin ja ◀ ▶ -napit. Vaihto häivyttää vanhan ulos ja uuden sisään (~40 ms). Jokainen algoritmi muistaa omat säätönsä, ja **Oletukset** palauttaa nykyisen algoritmin säätimet.
 - **Yleiset**:
@@ -175,7 +180,7 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 - **Jäädytys**: häntä jää soimaan. Toimii algoritmeissa, jotka tukevat sitä; muissa nappi on himmeä.
 - **Tahdistus + Jako**: aika tulee isännän tempoista (1/64 … 2/1, trioli ja pisteellinen). Algoritmin oma Aika-nuppi ei silloin vaikuta.
 - **MIDI-sisääntulo**: Viritetty ja Sointuviive lisäävät soitetut sävelet valittujen sävelten päälle.
-- **Makro** (kaikissa seitsemässä): iso nuppi liu'uttaa tallennetusta tilasta A tilaan B ne säätimet, joissa A ja B eroavat (◆).
+- **Makro**: iso nuppi liu'uttaa tallennetusta tilasta A tilaan B ne säätimet, joissa A ja B eroavat (◆).
   Jokaisella algoritmilla on omat tilansa. Kaiussa ja Viiveessä tehtaan A = oletukset ja B = sama algoritmi villinä
   (isompi, pidempi, feedback, modulaatio ja algoritmin omat erikoisuudet täysillä), ja makro on oletuksena pois päältä,
   joten nupit toimivat kuten ennen. Nupin kääntäminen laittaa makron päälle. Ks. Sadekoneen makro alla.
@@ -183,13 +188,11 @@ Kaikissa on sama runko (Sadekoneessa ei ole algoritmivalitsinta, koska algoritme
 - **Turvaketju** (`kh::SafetyChain`) on aina viimeisenä: NaN-vahti, DC-esto ja limitteri −1 dBFS:ssä.
 - Tulo voi olla mono tai stereo, ja ulos tulee aina stereo.
 
-## Uudet efektit 0.5.0
+## Takaiskun alkuperäiset mallit
 
 **Takaisku** tarvitsee ääntä sisään. Kokeile kuivaa rumpua tai lyhyttä syntikkaääntä. Valitse Lasi ja säädä Materiaalia. Vire seuraa viimeisintä MIDI-nuottia, kun MIDI on päällä. Ilman nuottia käytetään Vire-säädintä. Puhtaassa silmukassa pidä Kierto keskellä ja Palaute positiivisena. Käänteinen palaute vaihtaa resonanssien taajuuksia.
 
 Valitse Putki, Valokaari, Aaltojakso, Kuvavirhe, Rengas tai Vaihelukko. Kokeile samalla määrällä sijainteja Ennen, Silmukassa ja Jälkeen. Puhdas ohittaa muunnoksen. Solukossa ja Elinkaaressa Tahdistus kytkee liikkeen isännän tempoon. Jäädytys kierrättää 200 ms märästä äänestä. Kuvavirhe käsittelee 64 näytteen lohkoja, joten märkä haara viivästyy. Muunnokset ovat omia kokeiluja.
-
-**Väri, Keinu ja Oudot** käyttävät kirjaston Efektiketju-taulukoita. Nuolet vaihtavat algoritmin ja säätimet vaihtuvat sen mukana. Osa malleista sekoittaa jo sisäisesti kuivaa ääntä. Niissä kannattaa aloittaa Mix täysillä ja käyttää Määrää. Rytmisten mallien Askel seuraa isäntää. Sointukielet soi neljällä kielellä, Raepilvi käyttää sointutilassa enintään kuutta MIDI-nuottia. A/B tallentaa säätöjä, ei äänipuskureita.
 
 Kaiku, Viive ja Sadekone säilyttävät tunnisteet ja algoritmijärjestyksen. Yhteinen prosessori ajoittaa MIDI-nuotit lohkon sisällä. Tarkista vanhat DAW-projektit kopiolla ennen asennuksen korvaamista.
 
@@ -302,12 +305,13 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki seitsemän VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 22 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 
 ```sh
-git clone --recursive https://github.com/s2000591/effects
+git clone --recursive -b kehitys/efektijako https://github.com/s2000591/effects
+cd effects
 cmake -B build && cmake --build build --config Release
 ```
 
@@ -319,7 +323,7 @@ g++ -std=c++17 -O2 -Ilib/kirjasto/include tests/AlgoTest.cpp -o algo_test && ./a
 
 Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2 %, Huone 3 %, Parvikaiku 8,5 %, Sadekone 1 % (16 hanaa sävelsiirrolla ja kammalla ~10 %).
 
-## Uuden algoritmin lisääminen
+## Uuden kaiku- tai viivealgoritmin lisääminen
 
 1. Tee luokka kirjastoon (`Reverbs.h` tai `Delays.h`).
 2. Lisää `AlgoDef` listan **loppuun** tiedostossa `Source/Kaiku/KaikuAlgos.h` tai `Source/Viive/ViiveAlgos.h`. Kuvaa parametrit `PSpec`-listana, ja kirjoita kaksi lambdaa: `prepare` ja `apply`.

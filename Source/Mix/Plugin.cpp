@@ -1,5 +1,8 @@
 #include "../Common/Scope.h"
 #include "Bus.h"
+#if MIX_KIND == 0
+#include "Dynamics.h"
+#endif
 
 namespace mixbus {
 using namespace juce;
@@ -20,6 +23,7 @@ constexpr Def defs[]={{"input","Sisään",-12,24,0," dB"},{"limit","Katto",-18,0
                       {"release","Release",10,800,110," ms"}};
 #endif
 constexpr int num=int(sizeof(defs)/sizeof(Def));
+constexpr Def quick[]={{"amount","Määrä",0,100,40," %"},{"speed","Nopeus",0,100,50," %"},{"character","Luonne",0,100,30," %"}};
 static State::ParameterLayout makeParams(){
     State::ParameterLayout p;
     for(auto& d:defs){
@@ -32,6 +36,10 @@ static State::ParameterLayout makeParams(){
         StringArray names;
         for(auto& profile:profiles)names.add(profile.name);
         p.add(std::make_unique<AudioParameterChoice>(ParameterID{"style",1},"Malli",names,0));
+    }
+    if(kind==0){
+        p.add(std::make_unique<AudioParameterBool>(ParameterID{"easy",1},"Pika",false));
+        for(auto& d:quick)p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,NormalisableRange<float>(0,100,.1f),d.value));
     }
     return p;
 }
@@ -52,12 +60,22 @@ struct Processor final:AudioProcessor {
         set("release",m.release);set("knee",m.knee);
     }
     Engine engine;
+    std::atomic<float>* simple=nullptr;
+    std::atomic<float>* params[3]{};
+    bool easy()const{return simple&&simple->load()>.5f;}
+#if MIX_KIND == 0
+    kfx::Kompressori compressor;
+#endif
     scope::History plot;
     std::atomic<float> meter{0},comp{0},peak{-120};
     std::atomic<bool> delta{false};
     Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
         for(int i=0;i<num;i++)raw[i]=state.getRawParameterValue(defs[i].id);
+        if(kind==0){
+            simple=state.getRawParameterValue("easy");
+            for(int i=0;i<3;i++)params[i]=state.getRawParameterValue(quick[i].id);
+        }
         if(kind==0)selected=state.getRawParameterValue("style");
         if(kind==0)automatic=state.getRawParameterValue("auto");
     }
@@ -67,6 +85,9 @@ struct Processor final:AudioProcessor {
         return set==b.getMainInputChannelSet()&&(set==AudioChannelSet::stereo()||(kind!=1&&set==AudioChannelSet::mono()));
     }
     void prepareToPlay(double rate,int)override{
+#if MIX_KIND == 0
+        compressor.prepare(rate);
+#endif
         engine.prepare(rate);plot.prepare(rate);
         if(kind==2)setLatencySamples(engine.delay);
     }
@@ -79,17 +100,39 @@ struct Processor final:AudioProcessor {
         bool autoGain=automatic&&automatic->load()>.5f,diff=delta.load();
         auto* l=buffer.getWritePointer(0);
         auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
+#if MIX_KIND == 0
+        const bool fast=easy();
+        const float gain=amp(v[7]);
+        if(fast){
+            compressor.setMakeup(autoGain&&!diff);
+            compressor.set(params[0]->load()*.01,params[1]->load()*.01,params[2]->load()*.01,diff?1.:v[6]*.01);
+        }
+#endif
         float maximum=0;
         for(int i=0;i<buffer.getNumSamples();i++){
             float a=l[i],b=r[i];
             float input=kind==2?std::max(std::abs(engine.buffer[0][engine.pos]),std::abs(engine.buffer[1][engine.pos])):
                       std::max(std::abs(a),std::abs(b));
+#if MIX_KIND == 0
+            if(fast){
+                compressor.process(a,b);
+                a=diff?l[i]-a:a*gain;
+                b=diff?r[i]-b:b*gain;
+            }else
+#endif
             engine.process(a,b,kind,autoGain,diff);
+            float reduction=engine.gr;
+#if MIX_KIND == 0
+            if(fast)reduction=float(compressor.gainReductionDb());
+#endif
             l[i]=a;r[i]=b;
             maximum=std::max(maximum,input);
-            plot.push(input,std::max(std::abs(a),std::abs(b)),engine.gr);
+            plot.push(input,std::max(std::abs(a),std::abs(b)),reduction);
         }
         meter=kind==1?engine.correlation:engine.gr;comp=engine.makeup;
+#if MIX_KIND == 0
+        if(fast)meter=float(compressor.gainReductionDb());
+#endif
         peak=std::max(db(maximum),peak.load()-float(40*buffer.getNumSamples()/getSampleRate()));
     }
     bool hasEditor()const override{return true;}
@@ -113,6 +156,10 @@ struct Editor final:AudioProcessorEditor,private Timer {
     Processor& p;
     scope::Plot graph;
     ToggleButton autoButton{"Auto Gain"},diff{"Kuuntele erotus"};
+    ToggleButton easy{"Pika"};
+    std::unique_ptr<State::ButtonAttachment> simple;
+    Slider macros[3];
+    std::unique_ptr<State::SliderAttachment> macroAtt[3];
     Slider knobs[num];
     std::unique_ptr<State::SliderAttachment> sliders[num];
     std::unique_ptr<State::ButtonAttachment> agc;
@@ -122,9 +169,18 @@ struct Editor final:AudioProcessorEditor,private Timer {
         setSize(kind==0?836:650,kind==0?474:426);
         addAndMakeVisible(graph);graph.setBounds(14,59,kind==0?598:622,209);
         if(kind==0){
+            addAndMakeVisible(easy);easy.setBounds(14,425,95,34);
+            simple=std::make_unique<State::ButtonAttachment>(p.state,"easy",easy);
+            for(int i=0;i<3;i++){
+                auto& m=macros[i];addAndMakeVisible(m);
+                m.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+                m.setTextBoxStyle(Slider::TextBoxBelow,false,90,21);m.setTextValueSuffix(" %");
+                m.setBounds(10+204*i,306,204,106);
+                macroAtt[i]=std::make_unique<State::SliderAttachment>(p.state,quick[i].id,m);
+            }
             int index=0;
             for(auto& m:profiles)styleMenu.addItem(m.name,++index);
-            addAndMakeVisible(styleMenu);styleMenu.setBounds(15,426,205,34);
+            addAndMakeVisible(styleMenu);styleMenu.setBounds(108,426,178,34);
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
             styleMenu.onChange=[this]{p.selectStyle(styleMenu.getSelectedItemIndex());};
             addAndMakeVisible(autoButton);autoButton.setBounds(399,13,121,32);
@@ -151,14 +207,29 @@ struct Editor final:AudioProcessorEditor,private Timer {
     void timerCallback()override{
         if(kind==0&&styleMenu.getSelectedItemIndex()!=p.style()&&!styleMenu.isPopupActive())
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
-        graph.threshold=kind==0?p.raw[0]->load():kind==2?p.raw[1]->load():10.f;repaint();
+        if(kind==0){
+            for(auto& m:macros)m.setVisible(p.easy());
+            for(int i=0;i<6;i++)knobs[i].setVisible(!p.easy());
+            styleMenu.setVisible(!p.easy());
+        }
+        graph.threshold=p.easy()?10.f:kind==0?p.raw[0]->load():kind==2?p.raw[1]->load():10.f;repaint();
     }
     void paint(Graphics& g)override{
         g.fillAll(Colour(0xff19242b));g.setColour(Colour(0xffeee6ce));g.setFont(22.f);
         g.drawText(p.getName().toUpperCase(),16,10,190,38,Justification::centredLeft);
         g.setFont(14.f);
         if(kind==0){
-            g.drawText(profiles[p.style()].hint,235,425,586,36,Justification::centredLeft);
+            if(p.easy()){
+                g.drawText("Määrä säätää kynnystä ja suhdetta. Luonne siirtää VCA:sta optoon.",115,425,700,36,Justification::centredLeft);
+                for(int i=0;i<3;i++)g.drawText(quick[i].label,10+204*i,278,204,24,Justification::centred);
+                g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
+                for(int i=6;i<8;i++)g.drawText(defs[i].label,10+pitch*i,278,pitch,24,Justification::centred);
+                g.drawText("VCA   →   Opto",622,60,200,40,Justification::centred);
+                g.setColour(Colour(0xff73e6c6));
+                g.fillRect(636,115,int(p.params[2]->load()*1.7f),8);
+                return;
+            }
+            g.drawText(profiles[p.style()].hint,296,425,528,36,Justification::centredLeft);
             g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
             g.drawText("AG "+String(p.comp.load(),1)+" dB",697,12,116,34,Justification::centredRight);
             g.setColour(Colour(0xff10191e));g.fillRect(622,59,200,209);

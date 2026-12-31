@@ -61,7 +61,11 @@ public:
 };
 inline std::vector<AlgoDef> bankAlgos(int group){
     std::vector<AlgoDef> out;
+    // Frozen 0.8 host choice ranges, independent of additions to the synth rack.
+    constexpr size_t counts[] = {16,9,11};
+    if(group<0 || group>=3) return out;
     for(const auto& e:kfx::efektit(group)){
+        if(out.size()==counts[group])break;
         AlgoDef d;d.id=e.tunnus;d.name=e.nimi;d.freeze=e.jaatyy;
         d.make=[spec=&e]{return std::make_unique<BankAlgo>(*spec);};
         if(e.taysi)d.params.push_back(pf("amount","Määrä",0,1,.65f,"%","Efektin sisäinen voimakkuus ennen Mix-säädintä"));

@@ -159,10 +159,14 @@ inline std::vector<AlgoDef> kaikuAlgos()
             pf ("res", "Resonanssi", 0, 1, 0.0f, "%", "Korostaa spektrin huippuja (lasimainen)"),
             pf ("smooth", "Sileys", 0, 1, 0.5f, "%", "0 = kohinamainen hall, 1 = sointuva, laulava"),
         };
+        for (auto band : {"100 Hz", "1 kHz", "10 kHz"}) {
+            auto id = "width" + std::to_string(d.params.size());
+            d.params.push_back(pf(id.c_str(),band,0,2,1,"x","Kaistan stereoleveys"));
+        }
         d.make = maker<kfx::Spektrikaiku> ([] (kfx::Spektrikaiku& a, double fs) { a.prepare (fs); },
             [] (kfx::Spektrikaiku& a, const float* p, const Ctx& c) {
                 a.set (p[0], 0.0, p[1], p[2], 1.0);
-                a.setDecayMap (p[3], 1.0, p[4]);
+                a.setDecayMap (p[3], 1.0, p[4]); a.setWidthMap(p[11],p[12],p[13]);
                 a.setShimmer (p[5], p[6]); a.setBlur (p[7]); a.setGate (p[8]); a.setResonance (p[9]); a.setSmooth (p[10]);
                 a.setFreeze (c.freeze); });
         v.push_back (d);
@@ -195,8 +199,9 @@ inline std::vector<AlgoDef> kaikuAlgos()
             pf ("width", "Nuotin lev.", 1, 200, 20, "c", "Moodien kaista senteissä: kapea soi pitkään", 20),
         };
         addNoteParams (d.params, 0x091); // C, E, G
+        d.params.push_back(pf("a4","A4",400,480,440,"Hz","Referenssiviritys"));
         d.make = maker<kfx::Viritetty> ([] (kfx::Viritetty& a, double fs) { a.prepare (fs); },
-            [] (kfx::Viritetty& a, const float* p, const Ctx&) { a.set (p[0], p[1], p[2], p[3], p[4], 1.0); a.setNotes (noteMask (p, 5)); });
+            [] (kfx::Viritetty& a, const float* p, const Ctx&) { a.set (p[0], p[1], p[2], p[3], p[4], 1.0); a.setNotes (noteMask (p, 5)); a.setTuning(p[17]); });
         v.push_back (d);
     }
     // ------------------------------------------------------------------ Valo
@@ -231,8 +236,16 @@ inline std::vector<AlgoDef> kaikuAlgos()
             pf ("mod", "Modulaatio", 0, 1, 0.2f, "%", "Iskujen liike"),
             pf ("dens", "Tiheys", 0, 1, 0.6f, "%", "Iskujen tiheys"),
         };
+        d.params.push_back(pt("own","Oma käyrä",false,"Ohittaa tekstuurivalinnan ja käyttää 12 pistettä"));
+        for(int i=0;i<12;i++){
+            const auto num=std::to_string(i+1);
+            auto knot=pf(("env"+num).c_str(),num.c_str(),0,1,1.f-i/12.f,"%","Oman kaiun taso");
+            knot.style=PStyle::Fader;
+            d.params.push_back(knot);
+        }
         d.make = maker<kfx::Parvikaiku> ([] (kfx::Parvikaiku& a, double fs) { a.prepare (fs, 60.0); },
-            [] (kfx::Parvikaiku& a, const float* p, const Ctx&) { a.set (p[0], (int) p[1], p[2], p[3], p[4], 1.0); });
+            [] (kfx::Parvikaiku& a, const float* p, const Ctx&) { if(p[5]>.5f)a.setCustomTexture(p+6,12);
+                a.set (p[0], p[5]>.5f ? int(kfx::Parvikaiku::Oma) : int(p[1]), p[2], p[3], p[4], 1.0); });
         v.push_back (d);
     }
     // ================================================================== pedaalikaiut (4.12.2026)
@@ -288,8 +301,9 @@ inline std::vector<AlgoDef> kaikuAlgos()
             pf ("tone", "Sävy", 0, 1, 0.6f, "%", "Kirkkaus"),
             pf ("mod", "Modulaatio", 0, 1, 0.3f, "%", "Hännän huojunta"),
         };
+        d.freeze = true;
         d.make = maker<kfx::Kuorokaiku> ([] (kfx::Kuorokaiku& a, double fs) { a.prepare (fs); a.setMix (1.0); },
-            [] (kfx::Kuorokaiku& a, const float* p, const Ctx&) { a.setChoir (p[0], p[1], p[2], p[4], p[5], p[3]); a.set (p[6], p[7], p[8], p[9]); });
+            [] (kfx::Kuorokaiku& a, const float* p, const Ctx& c) { a.setFreeze(c.freeze); a.setChoir (p[0], p[1], p[2], p[4], p[5], p[3]); a.set (p[6], p[7], p[8], p[9]); });
         v.push_back (d);
     }
     // ------------------------------------------------------------------ Epälineaarinen

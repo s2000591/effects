@@ -9,56 +9,74 @@ permissions:
   contents: write
 
 jobs:
+  dsp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: cmake -B dsp -DFX_DSP_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build dsp --parallel 2
+      - run: ctest --test-dir dsp --output-on-failure
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [Space, Mix, Colour, Motion]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-
       - name: Configure
         run: cmake -B build -A x64 -DFX_BUILD_TESTS=ON
-
+      - name: Build group
+        run: cmake --build build --config Release --target ${{ matrix.group }} --parallel
       - name: Build Hiukkanen editor test
+        if: matrix.group == 'Space'
         run: cmake --build build --config Release --target HiukkanenEditorTest --parallel
 
       - name: Render Hiukkanen editor
+        if: matrix.group == 'Space'
         shell: cmd
         run: build\HiukkanenEditorTest_artefacts\Release\HiukkanenEditorTest.exe
 
       - uses: actions/upload-artifact@v4
+        if: matrix.group == 'Space'
         with:
           name: Hiukkanen-Views
           path: Hiukkanen-*.png
           if-no-files-found: error
 
-      - name: Build
-        run: cmake --build build --config Release --parallel
-
-      - name: Test DSP
-        run: ./build/Release/AlgoTest.exe
-
-      - name: Test Hiukkanen
-        run: ./build/Release/HiukkanenTest.exe
-
-      - name: Test Puristin
-        run: ./build/Release/PuristinTest.exe
-
-      - name: Test spectrum
-        run: ./build/Release/SpectrumTest.exe
-
-      - name: Test mixing processors
-        run: ./build/Release/MixTest.exe
-
-      - name: Package
+      - name: Package group
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($plugin in @('Kaiku','Viive','Sadekone','Vari','Keinu','Oudot','Takaisku','Hiukkanen','Puristin','Spektriprassi','Punnus','Vaakataso','Katto')) {
+          foreach ($plugin in Get-Content build/${{ matrix.group }}.txt) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
-          Copy-Item README.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Group-${{ matrix.group }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
 
+  package:
+    needs: [windows, dsp]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Group-*
+          merge-multiple: true
+          path: dist
+      - shell: pwsh
+        run: |
+          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 22) { throw "Incomplete plugin set" }
+          Copy-Item README.md dist/
+          Copy-Item -Recurse docs dist/
       - uses: actions/upload-artifact@v4
         with:
           name: Effects-Windows
