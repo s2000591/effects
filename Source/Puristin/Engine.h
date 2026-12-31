@@ -9,6 +9,7 @@ struct Settings {
     int model=1,circuit=0;
     float amount=.4f,punch=.55f,link=.25f,mix=1,output=0;
     bool match=true;
+    int solo=-1;
     Bands threshold{-18,-21,-24,-27};
 };
 struct Model {float ratio,attack,release,drive,lift;};
@@ -40,6 +41,7 @@ struct Listener {
     }
 };
 class Engine {
+    Bands audition{};
     float pole[3]{},low[2][3]{},smooth=0,energyRate=0;
     int tick=0,period=48,frame=0;
     Bands maxima{},blockPeak{},gain{1,1,1,1},goal{1,1,1,1};
@@ -121,6 +123,14 @@ public:
         drive+=smooth*((models[std::clamp(s.model,0,3)].drive+colour)*s.amount-drive);
         outputGain+=smooth*(level-outputGain);
         for(int i=0;i<4;i++)gain[i]+=smooth*(goal[i]-gain[i]);
+        float amount=0;
+        for(int i=0;i<4;i++){
+            float target=s.solo==i?1.f:0.f;
+            audition[i]+=smooth*(target-audition[i]);
+            if(std::abs(audition[i]-target)<.00001f)audition[i]=target;
+            amount+=audition[i];
+        }
+        float monitor[2]{};
         for(int c=0;c<2;c++){
             if(!std::isfinite(x[c]))x[c]=0;
             // Differences of lowpasses telescope to the original at unity.
@@ -132,7 +142,9 @@ public:
                 blockPeak[i]=std::max(blockPeak[i],std::abs(band));
                 if(listening)maxima[i]=std::max(maxima[i],std::abs(band));
                 float a=band*gain[i];
-                v+=drive>.001f?std::tanh(a*drive)/drive:a;
+                float processed=drive>.001f?std::tanh(a*drive)/drive:a;
+                v+=processed;
+                monitor[c]+=audition[i]*(band+wet*(processed*matchGain-band));
             }
             y[c]=v;
         }
@@ -152,6 +164,10 @@ public:
         // must never leak into a dry A/B comparison.
         left=(x[0]+wet*(y[0]*matchGain-x[0]))*outputGain;
         right=(x[1]+wet*(y[1]*matchGain-x[1]))*outputGain;
+        if(amount>0){
+            left=left*(1-amount)+monitor[0]*outputGain;
+            right=right*(1-amount)+monitor[1]*outputGain;
+        }
     }
 };
 }

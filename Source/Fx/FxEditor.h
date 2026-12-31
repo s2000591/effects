@@ -1,6 +1,9 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "FxProcessor.h"
+#define STUDIO_VIEW
+#include "../Common/Inspector.h"
+#undef STUDIO_VIEW
 #include "ui/Tooltip.h"
 
 namespace fxp
@@ -72,6 +75,8 @@ private:
     juce::TooltipWindow tooltips { this, 500 };
     int shown = -1, algoAreaH = 200;
 
+    Inspector scope {proc, &page};
+    int baseH=700;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxEditor)
 };
 } // namespace fxp

@@ -1,4 +1,5 @@
 #pragma once
+#include "EffectTrace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "FxEngine.h"
 #include "SafetyChain.h"
@@ -22,6 +23,7 @@ juce::String formatValue (const PSpec& p, float v);
 class FxProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
+    kfx::EffectTrace trace;
     explicit FxProcessor (PluginInfo info);
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;

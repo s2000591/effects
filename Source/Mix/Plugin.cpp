@@ -1,3 +1,4 @@
+#include "Detail.h"
 #include "../Common/Scope.h"
 #include "Bus.h"
 #if MIX_KIND == 0
@@ -70,6 +71,7 @@ struct Processor final:AudioProcessor {
     bool wasQuick=false;
 #endif
     scope::History plot;
+    kfx::EffectTrace trace;
     std::atomic<float> meter{0},comp{0},peak{-120};
     std::atomic<bool> delta{false};
     std::atomic<float>* option=nullptr;
@@ -134,6 +136,7 @@ struct Processor final:AudioProcessor {
         }
         wasQuick=fast;
 #endif
+        trace.begin(l,r,buffer.getNumSamples(),sl);
         float maximum=0;
         for(int i=0;i<buffer.getNumSamples();i++){
             float a=l[i],b=r[i];
@@ -163,6 +166,7 @@ struct Processor final:AudioProcessor {
             maximum=std::max(maximum,input);
             plot.push(input,std::max(std::abs(a),std::abs(b)),reduction);
         }
+        trace.end(l,r);
         meter=kind==1?engine.correlation:engine.gr;comp=engine.makeup;
 #if MIX_KIND == 0
         if(fast){meter=quickMode.gainReductionDb();comp=quickMode.correctionDb();}
@@ -192,6 +196,7 @@ struct Processor final:AudioProcessor {
 struct Editor final:AudioProcessorEditor,private Timer {
     Processor& p;
     scope::Plot graph;
+    Detail detail;
     ToggleButton autoButton{"Auto Gain"},diff{"Kuuntele erotus"};
     ToggleButton easy{"Pika"};
     std::unique_ptr<State::ButtonAttachment> simple;
@@ -206,7 +211,10 @@ struct Editor final:AudioProcessorEditor,private Timer {
     std::unique_ptr<State::ComboBoxAttachment> peakAtt;
     int pitch=0;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor),graph(processor.plot){
-        setSize(kind==0?836:650,474);
+        int extra=kind==0?136:kind==1?168:83;
+        setSize(kind==0?836:650,474+extra);
+        addAndMakeVisible(detail);detail.setBounds(14,470,getWidth()-28,extra-9);
+        p.trace.enabled=true;
         if(kind==0){
             addAndMakeVisible(sc);sc.setBounds(740,425,90,34);
             scAtt=std::make_unique<State::ButtonAttachment>(p.state,"sc",sc);
@@ -256,7 +264,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
         }
         timerCallback();startTimerHz(30);
     }
-    ~Editor()override{p.delta=false;}
+    ~Editor()override{p.trace.enabled=false;p.delta=false;}
     void timerCallback()override{
         if(kind==0&&styleMenu.getSelectedItemIndex()!=p.style()&&!styleMenu.isPopupActive())
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
@@ -266,6 +274,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
             styleMenu.setVisible(!p.easy());
         }
         if(kind==1)autoButton.setEnabled(p.raw[2]->load()==0);
+        detail.update(p.trace,p.getSampleRate(),p.meter.load());
         graph.threshold=p.easy()?10.f:kind==0?p.raw[0]->load():kind==2?p.raw[1]->load():10.f;repaint();
     }
     void paint(Graphics& g)override{

@@ -23,10 +23,16 @@ PSpec bipolar(const char* id,const char* name,float value=0) {return pf(id,name,
 PSpec hz(const char* id,const char* name,float value,float lo=20,float hi=18000) {
     return pf(id,name,lo,hi,value,"Hz",name,std::sqrt(lo*hi));
 }
+struct Volcano;
+struct Pattern;
 template<class T,class Setter>
 AlgoDef def(const char* id,const char* name,const char* desc,Params params,Setter setter) {
     AlgoDef d; d.id=id; d.name=name; d.desc=desc; d.params=std::move(params);
     d.make=maker<T>([](T& x,double fs){x.prepare(fs);},setter);
+    if constexpr(std::is_same_v<T,struct Volcano> || std::is_same_v<T,struct Pattern>){
+        d.make=maker<T>([](T& x,double fs){x.prepare(fs);},setter,nullptr,
+            [](const T& x,std::vector<float>& out){out={x.position()};return true;});
+    }
     return d;
 }
 struct DoubleStereo {
@@ -155,6 +161,7 @@ Defs filters(){
     return {f,w,makeLofi(),makeKaaos()};
 }
 struct Volcano {
+    float position()const{return float(t.soundingPosition());}
     kfx::Tulivuori t; int note=-1;
     void prepare(double sr){t.prepare(sr);note=-1;}
     void reset(){t.reset();}
@@ -209,6 +216,7 @@ struct Repeat:Clock {
     }
 };
 struct Pattern:Clock {
+    float position()const{return float(last);}
     klogic::Machine logic;
     kfx::Askeleet steps;
     kfx::Ketjuverho chain;

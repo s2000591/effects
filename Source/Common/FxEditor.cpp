@@ -1,4 +1,5 @@
 #include "FxEditor.h"
+#include "../Sadekone/TapMap.h"
 
 namespace fxp
 {
@@ -39,6 +40,8 @@ FxLook::FxLook (Colour acc) : accent (acc)
 
 void FxLook::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, Slider& s)
 {
+    if (s.getProperties().contains ("rainPosition"))
+        pos = (float) (double) s.getProperties()["rainPosition"];
     const auto b = Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
     const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f;
     const auto c = b.getCentre();
@@ -54,6 +57,12 @@ void FxLook::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float po
     val.addCentredArc (c.x, c.y, r - 2, r - 2, 0.0f, jmin (from, ang), jmax (from, ang), true);
     g.setColour (acc);
     g.strokePath (val, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    if(s.getProperties().contains("effective")){
+        float v=float(double(s.getProperties()["effective"]));
+        auto pt=c.getPointOnCircumference(r-2,start+v*(end-start));
+        g.setColour(Colours::white);
+        g.fillEllipse(pt.x-3,pt.y-3,6,6);
+    }
     const float kr = r - 7.0f;
     g.setColour (Colour (0xff2c2e34));
     g.fillEllipse (c.x - kr, c.y - kr, kr * 2, kr * 2);
@@ -260,9 +269,11 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     int maxH = 0;
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
-    setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    if (isRain()) setSize (1080,728);
+    else setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    addAndMakeVisible(scope);
     buildAlgo (proc.currentAlgo());
-    startTimerHz (10);
+    startTimerHz (isRain() ? 30 : 10);
 }
 
 FxEditor::~FxEditor() { setLookAndFeel (nullptr); }
@@ -279,6 +290,7 @@ void FxEditor::timerCallback()
     const int a = proc.currentAlgo();
     if (a != shown) buildAlgo (a);
     updateMacroMarks (false);
+    if (isRain()) refreshRain();
 }
 
 // makron ohjaamat säätimet: ◆ nimen edessä, korostusväri ja himmeä nuppi (nupin arvo ei silloin soi)
@@ -287,6 +299,13 @@ void FxEditor::updateMacroMarks (bool force)
     if (! proc.getInfo().macro) return;
     const auto mask = proc.macroMask (shown);
     const bool on = proc.macroActive();
+    if(!isRain())for(size_t k=0;k<algoCtrls.size()&&k<mask.size();++k){
+        if(auto* slider=algoCtrls[k]->slider.get()){
+            if(on&&mask[k])slider->getProperties().set("effective",slider->valueToProportionOfLength(proc.effectiveValue(shown,int(k))));
+            else slider->getProperties().remove("effective");
+            slider->repaint();
+        }
+    }
     if (! force && mask == shownMask && on == shownMacroOn)
     {
         // makron liikkuessa päivitetään ohjattujen nuppien arvotekstit
@@ -337,12 +356,25 @@ void FxEditor::buildAlgo (int algo)
     divBox.setAlpha (d.timed ? 1.0f : 0.4f);
     shownMask.clear();
     updateMacroMarks (true);
+    if (!isRain()) {
+        scope.select(algo);
+        algoAreaH=neededAlgoHeight(d);
+        float scale=getWidth()/float(kW);
+        baseH=kHeader+kDesc+kGlobalH+algoAreaH+12+scope.height();
+        setResizable(true,false);
+        setResizeLimits(kW*2/3,baseH*2/3,kW*2,baseH*2);
+        getConstrainer()->setFixedAspectRatio(double(kW)/baseH);
+        setSize(juce::roundToInt(kW*scale),juce::roundToInt(baseH*scale));
+    } else scope.setVisible(false);
     resized();
     repaint();
 }
 
+#include "../Sadekone/RainPanel.inl"
+
 void FxEditor::paint (Graphics& g)
 {
+    if (isRain()) { paintRain (g); return; }
     g.fillAll (bg);
     g.setColour (look.accent.withAlpha (0.6f));
     g.fillRect (0, kHeader - 3, getWidth(), 2);
@@ -350,7 +382,10 @@ void FxEditor::paint (Graphics& g)
 
 void FxEditor::resized()
 {
-    auto r = getLocalBounds().reduced (12, 0);
+    if (isRain()) { layoutRain(); return; }
+    float ratio=getWidth()/float(kW);
+    for(auto* child:getChildren())child->setTransform(AffineTransform::scale(ratio));
+    auto r = Rectangle<int>(0,0,kW,baseH).reduced (12, 0);
     auto head = r.removeFromTop (kHeader).withTrimmedBottom (8).withTrimmedTop (8);
     title.setBounds (head.removeFromLeft (190));
     // yhden algoritmin pluginissa (Sadekone) valitsinta ei näytetä
@@ -401,6 +436,7 @@ void FxEditor::resized()
         }
     }
 
+    scope.setBounds(r.removeFromTop(scope.height()).reduced(0,3));
     auto ab = r.removeFromTop (algoAreaH).reduced (0, 4);
     gAlgo.setBounds (ab);
     auto in = ab.reduced (10).withTrimmedTop (18);

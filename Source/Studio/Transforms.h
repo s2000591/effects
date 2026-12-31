@@ -205,7 +205,9 @@ inline AlgoDef makeHajoava()
             if (a.lastCap >= 0 && p[7] != a.lastCap) a.h.capture();
             if (a.lastRest >= 0 && p[8] != a.lastRest) a.h.restore();
             a.lastCap = p[7]; a.lastRest = p[8]; },
-        [] (HajoavaW&) {});
+        [] (HajoavaW&) {}, [] (const HajoavaW& a,std::vector<float>& out) {
+            out={float(a.h.status()),float(a.h.position()),float(a.h.pass())};return true;
+        });
     return d;
 }
 
@@ -297,7 +299,7 @@ inline AlgoDef makeKiertorata()
     };
     d.make = maker<kfx::Kiertorata> ([] (kfx::Kiertorata& a, double fs) { a.prepare (fs); },
         [] (kfx::Kiertorata& a, const float* p, const Ctx& c) {
-            a.set ((int) p[0], c.syncSeconds > 0 ? c.syncSeconds : p[1], p[2], p[3], p[4], p[5], p[6]); });
+            a.set ((int) p[0], c.syncSeconds > 0 ? c.syncSeconds : p[1], p[2], p[3], p[4], p[5], p[6]); }, nullptr, [] (const kfx::Kiertorata& a, std::vector<float>& out) { out.assign(a.location.begin(), a.location.end()); return true; });
     return d;
 }
 
@@ -315,7 +317,7 @@ inline AlgoDef makeBinauraali()
         pf ("width", "Leveys", 0, 1, 0, "%", "Alkuperäistä stereota mukaan"),
     };
     d.make = maker<kfx::Binauraali> ([] (kfx::Binauraali& a, double fs) { a.prepare (fs); },
-        [] (kfx::Binauraali& a, const float* p, const Ctx&) { a.set (p[0], p[1], p[2], p[3], p[4], p[5]); });
+        [] (kfx::Binauraali& a, const float* p, const Ctx&) { a.set (p[0], p[1], p[2], p[3], p[4], p[5]); }, nullptr, [] (const kfx::Binauraali& a, std::vector<float>& out) { out.assign(a.location.begin(), a.location.end()); return true; });
     return d;
 }
 

@@ -10,6 +10,8 @@ Kytke **Silmukka** ja pidä DAW toistossa. Säädä silmukan kestoa, taajuutta j
 
 Kartta kattaa 2–16 tahtia nykyisen tempon ja tahtilajin perusteella. Ilman niitä oletus on 120 BPM ja 4/4. Muistiraja on Riivinraudassa 60 sekuntia tai neljä miljoonaa näyteparia, Peitossa 40 sekuntia tai kaksi miljoonaa paria tuloa kohti. Alimmat taajuudet erottuvat karkeammin. Asteikosta näkee toteutuneen ajan.
 
+Turkoosi viiva näyttää keskitaajuuden. Katkoviivat ja niiden välinen varjostus rajaavat eristettävän kaistan −3 dB:n reunat. Ne seuraavat Q-arvoa ja näytetaajuutta myös Peitossa. Pienempi Q leventää aluetta. Leikatessa vaikutus ulottuu vaimeampana myös rajojen ulkopuolelle.
+
 ## Mastermittari ja Katto
 
 Nollaa ennen toistoa. Mittari seuraa hetkellistä (400 ms), lyhyttä (3 s) ja integroitua äänekkyyttä, näytehuippua ja interpoloitua huippua. Tavoiteviiva ei säädä ääntä. Historia näyttää kaksi viimeistä minuuttia. Mittaus kertyy käsitellyistä lohkoista myös toiston hypätessä.

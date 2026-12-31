@@ -182,7 +182,7 @@ int FxEditor::neededAlgoHeight (const AlgoDef& d) const
     if (d.id == "volcano") knobs = 22;
     const int perRow = (kW - 40) / kCellW;
     const int rows = (knobs + perRow - 1) / perRow;
-    return 34 + rows * kRowH + (faders ? kFaderH : 0) + (notes ? kNotesH : 0) + (d.visual ? kVisH : 0) + 10;
+    return 34 + rows * kRowH + (faders ? kFaderH : 0) + (notes ? kNotesH : 0) + (d.visual == 2 ? kVisH : 0) + 10;
 }
 
 FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look (Colour (p.getInfo().accent))
@@ -270,6 +270,7 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
     setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    addAndMakeVisible(scope);
     buildAlgo (proc.currentAlgo());
     startTimerHz (20);
 }
@@ -349,12 +350,22 @@ void FxEditor::buildAlgo (int algo)
         algoCtrls.push_back (makeCtrl (algoParamId (d, p), p));
     }
     gAlgo.setText (String::fromUTF8 (d.name.c_str()));
-    visKind = d.visual;
+    visKind = d.visual == 2 ? 2 : 0;
     desc.setText (String::fromUTF8 (d.desc.c_str()), dontSendNotification);
     freezeBtn.setEnabled (d.freeze);
     syncBtn.setEnabled (d.timed);
     divBox.setEnabled (d.timed);
     divBox.setAlpha (d.timed ? 1.0f : 0.4f);
+    if (true) {
+        scope.select(algo);
+        algoAreaH=neededAlgoHeight(d);
+        float scale=getWidth()/float(kW);
+        baseH=kHeader+kDesc+kGlobalH+algoAreaH+12+scope.height();
+        setResizable(true,false);
+        setResizeLimits(kW*2/3,baseH*2/3,kW*2,baseH*2);
+        getConstrainer()->setFixedAspectRatio(double(kW)/baseH);
+        setSize(juce::roundToInt(kW*scale),juce::roundToInt(baseH*scale));
+    } else scope.setVisible(false);
     resized();
     repaint();
 }
@@ -369,6 +380,7 @@ void FxEditor::paint (Graphics& g)
 void FxEditor::paintOverChildren (Graphics& g)
 {
     if (! visKind || visArea.isEmpty()) return;
+    g.addTransform(AffineTransform::scale(getWidth()/float(kW)));
     const auto r = visArea.toFloat();
     g.setColour (Colour (0xff17181c));
     g.fillRoundedRectangle (r, 4.0f);
@@ -415,7 +427,9 @@ void FxEditor::paintOverChildren (Graphics& g)
 
 void FxEditor::resized()
 {
-    auto r = getLocalBounds().reduced (12, 0);
+    float ratio=getWidth()/float(kW);
+    for(auto* child:getChildren())child->setTransform(AffineTransform::scale(ratio));
+    auto r = Rectangle<int>(0,0,kW,baseH).reduced (12, 0);
     auto head = r.removeFromTop (kHeader).withTrimmedBottom (8).withTrimmedTop (8);
     title.setBounds (head.removeFromLeft (190));
     prevBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
@@ -453,6 +467,7 @@ void FxEditor::resized()
     load.setBounds (bottom.removeFromLeft (160).reduced (3, 0));
     save.setBounds (bottom.reduced (3, 0));
 
+    scope.setBounds(r.removeFromTop(scope.height()).reduced(0,3));
     auto ab = r.removeFromTop (algoAreaH).reduced (0, 4);
     gAlgo.setBounds (ab);
     auto in = ab.reduced (10).withTrimmedTop (18);

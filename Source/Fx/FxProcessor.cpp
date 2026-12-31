@@ -204,7 +204,9 @@ void FxProcessor::render (AudioBuffer<float>& buffer, MidiBuffer& midi, bool byp
 
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
+    trace.begin(L,R,n,scL);
     engine.process (L, R, n, bpm, ppq, scL, scR, bypass);
+    trace.end(L,R);
     compensationDb = engine.algo (engine.current())->correctionDb();
     if (! bypass) safety.process (L, R, n);
     for (int ch = 2; ch < main.getNumChannels(); ++ch) main.clear (ch, 0, n);

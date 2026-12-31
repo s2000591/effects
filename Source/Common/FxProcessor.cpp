@@ -168,6 +168,8 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     // Render up to each event so an attack never retunes samples earlier in the block.
+    displayBpm.store(float(bpm > 0 ? bpm : 120.0),std::memory_order_relaxed);
+    trace.begin(L,R,n);
     int cursor = 0;
     for (const auto meta : midi)
     {
@@ -182,6 +184,7 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
         else for (int k = 0; k < 128; ++k) engine.noteOff (k);
     }
     if (cursor < n) engine.process (L + cursor, R + cursor, n - cursor, bpm);
+    trace.end(L,R);
     midi.clear();
     safety.process (L, R, n);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear (ch, 0, n);

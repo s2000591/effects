@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "FxProcessor.h"
+#include "Inspector.h"
 #include "ui/Tooltip.h"
 
 namespace fxp
@@ -49,6 +50,14 @@ private:
     int neededAlgoHeight (const AlgoDef& d) const;
     static bool isNote (const PSpec& p) { return p.type == PType::Toggle && p.id.size() >= 2 && p.id[0] == 'n' && std::isdigit ((unsigned char) p.id[1]); }
 
+    bool isRain() const { return proc.getInfo().editor == PluginInfo::Editor::rain; }
+    void layoutRain();
+    void refreshRain();
+    void paintRain (juce::Graphics&);
+    std::array<float,30> rainValues {};
+    std::vector<bool> rainMask;
+    bool rainMacro=false;
+    int rainCursor=-1, rainFocus=-1;
     FxProcessor& proc;
     FxLook look;
     juce::Label title, desc;
@@ -71,6 +80,8 @@ private:
     juce::TooltipWindow tooltips { this, 500 };
     int shown = -1, algoAreaH = 200;
 
+    Inspector scope {proc};
+    int baseH=700;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FxEditor)
 };
 } // namespace fxp

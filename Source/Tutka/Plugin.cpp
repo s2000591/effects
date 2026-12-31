@@ -1,5 +1,5 @@
 #include <juce_audio_utils/juce_audio_utils.h>
-#include "MixTools.h"
+#include "Monitor.h"
 #include <deque>
 #include <mutex>
 
@@ -128,7 +128,9 @@ public:
                     localPeak=0;
                 }
             }else{
-                Stereo source=m.tick(x,frozen,playing,selected,tool==peitto?1.5:v[3]);
+                // Retain the drive and output settings that belonged to each peak.
+                const Stereo shown=tool==clip?Stereo{x.l*drive*out,x.r*drive*out}:x;
+                Stereo source=m.tick(shown,frozen,playing,selected,tool==peitto?1.5:v[3]);
                 if(tool==riivi){
                     y=filter.tick(source,choice==0&&extra&&!playing?2:choice,amount);
                 }else if(tool==peitto){
@@ -136,16 +138,16 @@ public:
                     Stereo t=choice==2?ref:choice==3?mix(source,ref,.5f):source;
                     y=filter.tick(t,choice?1:0,1);
                 }else if(tool==duck){
-                    rec->side->tick(key,false,false,0,0);
                     y=ducker.tick(x,key,v[2],v[3]);gr=std::max(gr,ducker.reduction);
+                    rec->side->tick({ducker.env,ducker.reduction},false,false,0,0);
                 }else if(tool==clip){
                     dry=delayed[cursor];delayed[cursor]=x;cursor=(cursor+1)%32;
                     y=shaper.tick(x,extra,drive,out);
                     rec->side->tick(y,false,false,0,0);
                 }else{
-                    rec->side->tick(key,false,false,0,0);
                     float g=(autoGain?balance.tick(x,key):1.f)*drive;
                     Stereo ref{g*key.l,g*key.r};
+                    rec->side->tick(ref,false,false,0,0);
                     cross+=slew*((choice&&side?1.f:0.f)-cross);
                     y=mix(x,choice==2?Stereo{.5f*(x.l-ref.l),.5f*(x.r-ref.r)}:ref,cross);
                 }
