@@ -5,7 +5,63 @@
 #include <array>
 #include <stdexcept>
 using namespace fxp;
+// Exercise the full wet path, including the 30 ms receiver crossfade.
+static void testHairio(double rate){
+    auto defs=collection("Hairio").defs;
+    FxEngine fx;
+    fx.init(defs);
+    Globals g;
+    auto run=[&](double seconds,float amplitude=0.f){
+        float peak=0;
+        int n=int(rate*seconds);
+        for(int i=0;i<n;i+=197){
+            int size=std::min(n-i,197);
+            float l[197]{},r[197]{};
+            for(int j=0;j<size;j++)l[j]=amplitude*float(std::sin(2770.*(i+j)/rate));
+            fx.process(l,r,size,120);
+            for(int j=0;j<size;j++){
+                if(!std::isfinite(l[j]+r[j]))throw std::runtime_error("Hairio nonfinite");
+                if(amplitude!=0 && g.algo==0 && r[j]!=0)throw std::runtime_error("Hairio silent channel");
+                peak=std::max({peak,std::abs(l[j]),std::abs(r[j])});
+            }
+        }
+        return peak;
+    };
+    for(size_t a=0;a<defs.size();++a){
+        auto& d=defs[a];
+        g.algo=int(a);fx.setGlobals(g);fx.prepare(rate);
+        if(run(.2)!=0)throw std::runtime_error(d.id+" generates sound at rest");
+        auto& params=fx.values(g.algo);
+        for(int k=0;k<8;++k){
+            for(size_t i=0;i<params.size();++i){
+                const auto& p=d.params[i];
+                if(p.type==PType::Choice)params[i]=float(k%(int(p.max)+1));
+                else params[i]=k%2?p.min:p.max;
+            }
+            if(run(.06)!=0)throw std::runtime_error(d.id+" leaks on parameter change");
+        }
+        for(size_t i=0;i<params.size();++i)params[i]=d.params[i].def;
+        fx.reset();
+        if(d.id=="tx"){
+            float quiet=run(.1,1.e-5f);
+            if(!(quiet>0 && quiet<.001f))throw std::runtime_error("Hairio quiet input");
+            if(run(.1,.25f)<.01f)throw std::runtime_error("Hairio lost wet output");
+            run(.45);
+            if(run(.1)!=0)throw std::runtime_error("Hairio carrier persists");
+            run(.02,.2f);fx.reset();
+            if(run(.05)!=0)throw std::runtime_error("Hairio reset");
+        }
+        if(d.id=="radio"){
+            // EME at its shortest delay (800 ms) must echo across a silent gap.
+            params[1]=0;
+            run(.05,.2f);run(.65);
+            if(run(.25)<.001f)throw std::runtime_error("Hairio missing EME echo");
+        }
+    }
+}
+
 int main() {
+    for(double rate:{44100.,48000.,96000.})testHairio(rate);
     int count=0;
     for(const char* target:{"Isku","Vari","Saro","Muotoilija","Keinu","Liike","Avaruus","Suodin","Tulivuori","Silmukka","Kudos","Hairio"}){
         auto product=collection(target);

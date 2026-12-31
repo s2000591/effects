@@ -124,13 +124,48 @@ struct LofiSuodin
     }
 };
 
+// Häiriön oma kantoaalto seuraa tuloa. Ei avautumiskynnystä, joten hiljainenkin
+// ääni ohjaa efektiä. Pidä kellot käynnissä myös tauoissa.
+struct CarrierEnvelope
+{
+    float decay = 0, slew = 0, level = 0, gain = 0;
+    void reset() { level = gain = 0; }
+    void prepare (double fs)
+    {
+        decay = float (std::exp (-1.0 / (.012 * fs)));
+        slew = float (1.0 - std::exp (-1.0 / (.0005 * fs)));
+        reset();
+    }
+    float tick (float x)
+    {
+        level = std::max (std::abs (x), level * decay);
+        gain += slew * (std::min (1.f, 8.f * level) - gain);
+        if (gain < 1.e-10f && level < 1.e-10f) reset();
+        return gain;
+    }
+};
+
+struct ModemInsert : kfx::Modeemi
+{
+    CarrierEnvelope carrier;
+    void prepare (double fs) { kfx::Modeemi::prepare (fs); carrier.prepare (fs); }
+    void reset() { kfx::Modeemi::reset(); carrier.reset(); }
+    void process (float& l, float& r)
+    {
+        // The modem encodes the mono sum and produces dual mono.
+        const float gain = carrier.tick (.5f * (l + r));
+        kfx::Modeemi::process (l, r);
+        l *= gain; r *= gain;
+    }
+};
+
 struct Logiikka
 {
     kfx::Logiikkakohina a, b;
     int mode = 0;
     double amt = 0.5;
     void prepare (double fs) { a.prepare (fs); b.prepare (fs); }
-    void reset() {}
+    void reset() { env = 0; }
     void process (float& l, float& r)
     {
         const double x = a.tick(), y = b.tick();
@@ -275,8 +310,8 @@ inline AlgoDef makeModeemi()
         pf ("line", "Linja", 0, 1, 0, "%", "Kuinka paljon itse piipitystä kuuluu"),
         pf ("smooth", "Silotus", 0, 1, 0.3f, "%", "Purun alipäästö"),
     };
-    d.make = maker<kfx::Modeemi> ([] (kfx::Modeemi& a, double fs) { a.prepare (fs); },
-        [] (kfx::Modeemi& a, const float* p, const Ctx&) { a.set (p[0], (int) p[1], p[2], p[3], p[4], p[5]); });
+    d.make = maker<ModemInsert> ([] (ModemInsert& a, double fs) { a.prepare (fs); },
+        [] (ModemInsert& a, const float* p, const Ctx&) { a.set (p[0], (int) p[1], p[2], p[3], p[4], p[5]); });
     return d;
 }
 

@@ -16,6 +16,18 @@
 
 Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
 
+## Häiriö
+
+Siirtolinja, Modeemi ja PLL:n oskillaattori seuraavat tulon voimakkuutta. Sama koskee
+Vastaanottimen kohinaa tai omaa ääntä tuottavia malleja. Kellot jatkavat käyntiään
+tauoilla, mutta tyhjästä tulosta ei kuulu kantoääntä. EME:n viivästetyt kaiut saavat
+soida loppuun. Siirtolinja seuraa vasenta ja oikeaa kanavaa erikseen. Modeemi käyttää
+koodattavaa monosummaa.
+
+StudioTest tarkistaa kaikki seitsemän algoritmia hiljaisella tulolla ja säädinten
+vaihtuessa 44,1, 48 ja 96 kHz:llä. Se tarkistaa myös hiljaisen signaalin,
+Siirtolinjan sammumisen ja EME:n ensimmäisen kaiun.
+
 ## Vaihemittari
 
 Lisää **Vaihemittari bassoraidalle** ja ohjaa bassorumpu Kick-sivuketjuun. A on alkuperäinen basso. B on kokeilu, jossa voit siirtää bassoa ±12 ms, kääntää polariteetin ja kiertää vaihetta taajuuden mukaan. Kartan A- ja B-rivit vertaavat samaa soittoa 2–16 tahdin ajalta. Valitse isku napsauttamalla. **Erotus B − A** soittaa vain muutoksen.
