@@ -67,10 +67,11 @@ class Processor final : public juce::AudioProcessor {
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p59",1},"Bond time",.04f,.6f,.18f));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p60",1},"Charge",0.f,1.f,0.f));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p61",1},"Magnetic field",-1.f,1.f,0.f));
+        list.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"p62",1},"Life",false));
         return list;
     }
     juce::AudioProcessorValueTreeState state{*this,nullptr,"Parameters",layout()};
-    std::array<std::atomic<float>*,62> values{};
+    std::array<std::atomic<float>*,63> values{};
     hiu::Engine engine;
     hiu::DisplayPort screen;
 public:
@@ -113,6 +114,7 @@ public:
         p.bolt=values[55]->load();p.gravity=values[56]->load();p.cycle=values[57]->load()>.5f;
         p.collide=values[58]->load()>.5f;p.bond=values[59]->load();
         p.charge=values[60]->load();p.field=values[61]->load();
+        p.life=values[62]->load()>.5f;
         engine.splash(screen.takeDrops());
         p.mix = values[0]->load();
         p.freeze = values[1]->load();

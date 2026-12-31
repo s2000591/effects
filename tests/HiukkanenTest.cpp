@@ -163,4 +163,26 @@ int main(){
     auto arcs=picture.discharges;
     rain.p.charge=0;run(96000);
     require(!picture.potential && !picture.arc.light && arcs==picture.discharges,"magnet alone discharged");
+
+    rain.prepare(48000);
+    rain.p.life=true;
+    for(auto& h:rain.p.h){h.size=360;h.spread=.65f;h.density=38;h.reverse=0;h.gain=.15f;}
+    int descendants=0;
+    for(int tick=0;tick<400;tick++){
+        run(480);
+        int kids=0;
+        for(int i=0;i<picture.count;i++){
+            const auto& d=picture.dots[i];
+            if(!d.generation)continue;
+            ++kids;
+            require(d.generation<=3 && d.role==1,"generation");
+            require(std::abs(1200*std::log2(d.speed))<=18.01*d.generation,"pitch mutation");
+        }
+        require(kids<=24 && picture.count<=256,"population cap");
+        descendants=std::max(descendants,kids);
+    }
+    require(descendants && picture.catches && picture.births && picture.hunters,"no life");
+    auto born=picture.births;
+    rain.p.life=false;run(48000);
+    require(!picture.contact && !picture.young && picture.births==born,"life bypass");
 }

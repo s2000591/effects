@@ -65,6 +65,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
     std::array<Channel,4> channels;
     std::array<Slider,4> common;
     std::array<Slider,11> weather;
+    TextButton life{"LIFE"};
     TextButton collide{"COLLIDE"};
     Slider bond,charge,magnet;
     TextButton cycle{"CYCLE  16 s"};
@@ -166,7 +167,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         };
         constexpr int modes[][4]={{0,0,0,4},{0,0,0,0},{4,3,4,4},{1,2,1,3}};
         if(index==4) {
-            for(int j=0;j<62;j++){
+            for(int j=0;j<63;j++){
                 auto* p=tree.getParameter(id(j));
                 action(j,p->convertFrom0to1(p->getDefaultValue()));
             }
@@ -205,6 +206,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         if(isShowing()) refreshDisplay();
     }
 public:
+    unsigned born() const { return frame.births; }
     unsigned arcCount() const { return frame.discharges; }
     bool hasGrains() const { return frame.count>0; }
     void refreshDisplay() {
@@ -247,7 +249,7 @@ private:
         }
         // Each live grain has one core. Dust is a deterministic visual trace,
         // never fed back to the processor. Cap its total cost at high densities.
-        struct Core {float x,y,z,light; int head,kind,bond;float hit;int sign,slot,peer;};
+        struct Core {float x,y,z,light; int head,kind,bond;float hit;int sign,slot,peer,generation,role,follow;float hunt;};
         std::array<Core,256> cores{};
         int count=0;
         if(mist.getWidth()!=w || mist.getHeight()!=h)
@@ -312,7 +314,7 @@ private:
                         py=.5f+(1-.94f*pull)*(uy*std::cos(angle)+ux*std::sin(angle));
                     }
                     if(!k){
-                        cores[count++]={px,py,depth,amp,d.head,d.kind,d.bond,d.hit,d.sign,d.slot,d.peer};
+                        cores[count++]={px,py,depth,amp,d.head,d.kind,d.bond,d.hit,d.sign,d.slot,d.peer,d.generation,d.role,d.follow,d.hunt};
                         continue;
                     }
                     int ix=int(px*w),iy=int(py*h);
@@ -329,10 +331,15 @@ private:
         g.drawImage(mist,area.toFloat());
         std::sort(cores.begin(),cores.begin()+count,[](const Core& a,const Core& b){return a.z<b.z;});
         std::array<int,256> visible{};
-        for(int j=0;j<count;j++) if(cores[j].sign)visible[cores[j].slot]=j+1;
+        for(int j=0;j<count;j++) if(cores[j].sign || cores[j].role)visible[cores[j].slot]=j+1;
         auto at=[&](const Core& c){return Point<float>(area.getX()+area.getWidth()*c.x,area.getY()+area.getHeight()*c.y);};
         for(int j=0;j<count;j++){
             const auto& c=cores[j];
+            if(c.follow>=0 && visible[c.follow]){
+                auto p=at(c),q=at(cores[visible[c.follow]-1]);
+                g.setColour(ink(c.role==2?0xff7357:0x9fe5ec).withAlpha(c.role==2?.82f:.23f));
+                g.drawLine(p.x,p.y,q.x,q.y,c.role==2?1.6f:1.f);
+            }
             if(c.peer<0 || !visible[c.peer] || c.bond>=0)continue;
             const auto& a=cores[visible[c.peer]-1];
             if(a.bond>=0)continue;
@@ -377,6 +384,8 @@ private:
             centres[c.head]+=Point<float>(x,y)*c.light;
             weights[c.head]+=c.light;
             auto col=tint(c.head).interpolatedWith(ink(0x5bcfff),.45f*frame.moisture[c.head]);
+            if(c.role==2)col=ink(0xff714b);
+            if(c.generation)col=ink(0xc9ff76);
             if(c.kind)col=ink(c.kind==1?0xadffed:0xffe6a3);
             ColourGradient glow(col.withAlpha(.86f*c.light),x,y,col.withAlpha(0.f),x+halo,y,true);
             glow.addColour(.12,col.withAlpha(.39f*c.light));
@@ -384,6 +393,17 @@ private:
             g.setGradientFill(glow);g.fillEllipse(x-halo,y-halo,2*halo,2*halo);
             g.setColour(col.interpolatedWith(Colours::white,.68f).withAlpha(c.light));
             g.fillEllipse(x-r,y-r,2*r,2*r);
+            if(c.role==2){
+                float a=9.f+7*c.hunt;
+                Path hunter;
+                hunter.addTriangle(x,y-a,x+.91f*a,y+.68f*a,x-.91f*a,y+.68f*a);
+                g.setColour(ink(0xff8563).withAlpha(.45f+.55f*c.light));
+                g.strokePath(hunter,PathStrokeType(1.7f));
+            }else if(c.generation){
+                g.setColour(ink(0xcfff82).withAlpha(.55f+.45f*c.light));
+                float a=5+c.generation*2.f;
+                g.drawEllipse(x-a,y-a,2*a,2*a,1.4f);
+            }
             if(c.sign && c.light>.25f && c.bond<0){
                 float sx=x+7,sy=y-8;
                 g.setColour(ink(0x05121e).withAlpha(.88f));
@@ -526,6 +546,11 @@ private:
                 g.setColour(ink(0xbbafff));g.fillRect(fx,fy+19,int(158*frame.potential),3);
                 label(g,"ATTRACT",{fx,fy+25,68,16},ink(0x60ffe5),Justification::centredLeft);
                 label(g,"REPEL",{fx+82,fy+25,64,16},ink(0xff9f58),Justification::centredLeft);
+            }
+            if(value(62)>.5f){
+                info=String(frame.hunters)+" HUNTERS    /    "+String(frame.young)+" YOUNG    /    "+String(int(frame.catches))+" CAUGHT";
+                label(g,"HUNTERS",{field.getRight()-195,fy+17,80,16},ink(0xff8563));
+                label(g,"YOUNG",{field.getRight()-115,fy+17,80,16},ink(0xcfff82));
             }
             label(g,info,{field.getRight()-363,fy,338,16},muted,Justification::centredRight);
             label(g,"WATER "+String(int(100*frame.moisture[selected]))+"%    ICE "+String(int(100*frame.ice[selected]))+
@@ -679,6 +704,8 @@ public:
             sliders.push_back(std::make_unique<Tree::SliderAttachment>(tree,id(60+i),s));
             s.setNumDecimalPlacesToDisplay(2);s.setDoubleClickReturnValue(true,0.);
         }
+        button(life,62);life.setComponentID("life");
+        life.onClick=[this]{if(life.getToggleState())view.setSelectedId(5,sendNotificationSync);};
         button(collide,58);collide.setComponentID("collide");
         addAndMakeVisible(bond);bond.setComponentID("bond");
         bond.setSliderStyle(Slider::LinearHorizontal);
@@ -727,6 +754,7 @@ public:
     ~Editor() override { stopTimer(); endDrag(); setLookAndFeel(nullptr); }
     void resized() override {
         int w=getWidth(),h=getHeight();
+        life.setBounds(179,14,74,30);
         patch.setBounds(w-672,14,174,30);freeze.setBounds(w-486,14,104,30);
         view.setBounds(w-362,14,132,30);fps.setBounds(w-220,14,90,30);expand.setBounds(w-118,14,100,30);
         buffer={18,65,w-36,92};

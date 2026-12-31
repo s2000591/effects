@@ -20,7 +20,7 @@ struct Params {
     float mix=.6f, feedback=0, root=60, wear=0, bpm=120;
     int rule=90;
     float temp=0,vapour=0,bolt=0,gravity=0;
-    bool cycle=false,collide=false;
+    bool cycle=false,collide=false,life=false;
     float bond=.18f;
     float charge=0,field=0;
     std::array<float,4> pan{};
@@ -31,6 +31,9 @@ class Engine {
         float x=0,y=0,vx=0,vy=0,hit=0,cool=0;
         float left=0,right=0,targetL=0,targetR=0;
         int bond=-1,sign=1,peer=-1;
+        int generation=0,follow=-1;
+        bool hunter=false,eaten=false,bred=false;
+        float hunt=0;
     };
     struct Cluster {
         int n=0;
@@ -157,6 +160,97 @@ class Engine {
         motion[a.head].flash=motion[b.head].flash=1;
         fragment(a.head,2,.42f,-.91f);fragment(b.head,3,.42f,.91f);
     }
+    unsigned births=0,catches=0;
+    uint32_t lineage=17;
+    float birthWait=0;
+    float variation(){
+        lineage=1664525u*lineage+1013904223u;
+        return float(lineage>>8)/16777216.f-.5f;
+    }
+    void offspring(Grain& parent){
+        if(p.h[parent.head].midi && std::none_of(notes.begin(),notes.end(),[](float v){return v>0;}))return;
+        auto& a=parent.body;
+        // A child inherits direction, pitch, duration and trajectory. Keep both
+        // interpolation taps inside recorded audio, even for reverse grains.
+        double speed=parent.step*std::exp2(variation()*.36/12.);
+        int length=int(std::clamp(parent.length*(.90f+.2f*variation()),.045f*float(rate),.44f*float(rate)));
+        double drift=((p.freeze?0.:1.)-speed)*length;
+        double low=2+std::max(0.,-drift),high=valid-2-std::max(0.,drift);
+        if(high<low)return;
+        for(auto& child:pool)if(!child.left){
+            double age=write-parent.pos;
+            if(age<0)age+=buf.size();
+            child={};child.head=parent.head;child.step=speed;
+            child.pos=write-std::clamp(age+variation()*.018*rate,low,high);
+            if(child.pos<0)child.pos+=buf.size();
+            child.left=child.length=length;
+            auto& b=child.body;
+            b.generation=a.generation+1;b.sign=a.sign;
+            b.x=std::clamp(a.x+.14f*variation(),-.97f,.97f);
+            b.y=std::clamp(a.y+.14f*variation(),-.92f,.92f);
+            b.vx=a.vx+variation();b.vy=a.vy+variation();b.cool=.035f;
+            float v=.58f*std::sqrt(.5f*(parent.l*parent.l+parent.r*parent.r));
+            b.left=b.targetL=child.l=v*std::sqrt(1-b.x);
+            b.right=b.targetR=child.r=v*std::sqrt(1+b.x);
+            ++births;a.bred=true;birthWait=.025f;return;
+        }
+    }
+    void flock(){
+        constexpr float dt=.005f;
+        int cells[64]{},next[256]{},young=0,active=0;
+        auto cell=[](float v){return std::clamp(int(4*(v+1)),0,7);};
+        birthWait=std::max(0.f,birthWait-dt);
+        for(int i=0;i<256;i++){
+            auto& g=pool[i];auto& b=g.body;
+            b.follow=-1;
+            if(!g.left)continue;
+            ++active;young+=b.generation>0;
+            b.hunt=std::max(0.f,b.hunt-dt*7);
+            if(g.kind || !p.h[g.head].enabled || b.eaten || b.bond>=0 || motion[g.head].ice>.5f)continue;
+            int k=cell(b.y)*8+cell(b.x);
+            next[i]=cells[k];cells[k]=i+1;
+        }
+        int parent=-1;
+        for(int i=0;i<256;++i){
+            auto& g=pool[i];auto& b=g.body;
+            if(!g.left || g.kind || !p.h[g.head].enabled || b.eaten || b.bond>=0 || motion[g.head].ice>.5f)continue;
+            int x=cell(b.x),y=cell(b.y),nearby=0,prey=-1;
+            float dx=0,dy=0,best=.35f*.35f;
+            for(int j=std::max(0,y-1);j<=std::min(7,y+1);j++)
+            for(int k=std::max(0,x-1);k<=std::min(7,x+1);k++){
+                int budget=6;
+                for(int n=cells[j*8+k]-1;n>=0 && budget-->0;n=next[n]-1){
+                    auto& a=pool[n].body;
+                    if(n==i || a.eaten)continue;
+                    float u=a.x-b.x,v=a.y-b.y,r=u*u+v*v;
+                    if(r>.1225f)continue;
+                    if(!a.hunter && r<best){best=r;prey=n;}
+                    if(b.hunter)continue;
+                    if(a.hunter || r<.0036f){
+                        float repel=(a.hunter?2.2f:.25f)/(.01f+r);
+                        dx-=repel*u;dy-=repel*v;
+                    }else{
+                        dx+=24*u+3*(a.vx-b.vx);dy+=24*v+3*(a.vy-b.vy);
+                        ++nearby;
+                    }
+                }
+            }
+            b.follow=prey;
+            if(b.hunter && prey>=0){
+                auto& a=pool[prey].body;
+                float scale=34.f/std::sqrt(best+.002f);
+                dx=(a.x-b.x)*scale;dy=(a.y-b.y)*scale;
+                if(best<.0081f && !b.hunt){
+                    a.eaten=true;b.hunt=1;++catches;
+                }
+            }else if(!b.hunter && nearby && !b.bred && b.generation<3 && g.left<.65f*g.length &&
+                     !birthWait && young<24 && active<224 && parent<0)parent=i;
+            float step=dt/std::max(1,nearby);
+            b.vx=std::clamp(b.vx+step*dx,-6.f,6.f);
+            b.vy=std::clamp(b.vy+step*dy,-6.f,6.f);
+        }
+        if(parent>=0 && !pool[parent].body.eaten)offspring(pool[parent]);
+    }
     void collisions(){
         constexpr float dt=.005f;
         // Rebuild membership from live voices. A recycled voice has a fresh Body.
@@ -169,7 +263,7 @@ class Engine {
             if(b.bond>=0){
                 auto& c=clusters[b.bond];
                 ++c.n;
-                c.breakUp|=motion[g.head].flash>.96f || motion[g.head].water<.06f;
+                c.breakUp|=!p.collide || motion[g.head].flash>.96f || motion[g.head].water<.06f;
             }
         }
         for(auto& c:clusters) if(c.n){
@@ -201,7 +295,7 @@ class Engine {
                 if(std::abs(b.x)>.98f){b.x=std::copysign(.98f,b.x);b.vx*=-.75f;}
                 if(std::abs(b.y)>.95f){b.y=std::copysign(.95f,b.y);b.vy*=-.75f;}
             }
-            if(b.cool>0 || motion[g.head].ice>.5f)continue;
+            if(!p.collide || (p.life&&b.eaten) || b.cool>0 || motion[g.head].ice>.5f)continue;
             int cell=19+int((b.x+1)*8)+18*int((b.y+1)*8);
             int best=-1;float dist=.125f*.125f;
             for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
@@ -245,6 +339,7 @@ class Engine {
         for(auto& g:pool)if(g.left && !g.kind){
             auto& b=g.body;
             float gain=std::sqrt(.5f*(g.l*g.l+g.r*g.r))*(1+.25f*b.hit);
+            if(p.life)gain*=b.eaten?0.f:1.f+.42f*b.hunt;
             float pan=b.x;
             if(b.bond>=0){
                 const auto& c=clusters[b.bond];
@@ -325,7 +420,8 @@ class Engine {
             if(std::abs(m.x)+std::abs(m.v)<1.e-6f && !p.wind) m.x=m.v=0;
         }
         fields();
-        if(p.collide) collisions();
+        if(p.life)flock();
+        if(p.collide || p.life) collisions();
     }
     void burst(int i, int note, float vel, bool backwards,int kind=0,float side=0) {
         const auto& h=p.h[i];
@@ -353,6 +449,7 @@ class Engine {
             g.l=vel*std::sqrt(1-pan); g.r=vel*std::sqrt(1+pan);
             auto& b=g.body;b={};
             b.left=b.targetL=g.l;b.right=b.targetR=g.r;
+            if(!kind)b.hunter=polarity%7u==3u;
             if(!kind)b.sign=(polarity++ & 1u)?-1:1;
             b.x=pan*.94f;
             b.y=std::clamp(-h.tune/40.f+.24f*std::sin(gust+i*2.f+pan*3),-.85f,.85f);
@@ -394,6 +491,7 @@ public:
         for(int i=0;i<4;i++) if(mask&(1<<i)) launch(i);
     }
     void capture(Display& d) const noexcept {
+        d.births=births;d.catches=catches;d.young=d.hunters=0;
         d.potential=potential;d.arc=arc;d.discharges=discharges;
         d.contact=contact;d.impacts=impacts;d.splits=splits;d.clusters=0;
         if(p.collide) for(auto& c:clusters) if(c.n>1&&!c.breakUp)++d.clusters;
@@ -421,12 +519,17 @@ public:
             const float t=float(g.left)/g.length, w=4*t*(1-t);
             double distance=write-g.pos;
             if(distance<0) distance+=buf.size();
+            if(p.life && !g.kind && !g.body.eaten){
+                d.young+=g.body.generation>0;d.hunters+=g.body.hunter;
+            }
             d.dots[d.count++]={(r-l)/std::max(l+r,1.e-20f),float(g.step),
                 1-t,float(g.length/rate),w*w*p.h[g.head].gain*std::sqrt(.5f*(r+l)),
                 float(distance/rate),g.head,g.kind,g.body.x,g.body.y,
                 g.body.hit*contact,p.collide?g.body.bond:-1,
                 p.collide && !g.kind && (p.charge || p.field)?g.body.sign:0,
-                int(&g-pool.data()),p.collide && p.charge?g.body.peer:-1};
+                int(&g-pool.data()),p.collide && p.charge?g.body.peer:-1,
+                p.life?g.body.generation:0,p.life&&!g.kind?(g.body.hunter?2:1):0,
+                p.life?g.body.follow:-1,p.life?g.body.hunt:0};
         }
     }
     void prepare(double sr) {
@@ -470,9 +573,9 @@ public:
         }
         clockHz+=200;
         if(clockHz>=rate){clockHz-=rate;physics();}
-        if(p.collide || contact>0){
-            contact+=smooth*((p.collide?1.f:0.f)-contact);
-            if(!p.collide && contact<1.e-6f)contact=0;
+        if(p.collide || p.life || contact>0){
+            contact+=smooth*(((p.collide || p.life)?1.f:0.f)-contact);
+            if(!p.collide && !p.life && contact<1.e-6f)contact=0;
         }
         Frame sum{}, groups[4]{};
         bool moving=false;

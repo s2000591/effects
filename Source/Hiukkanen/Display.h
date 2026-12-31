@@ -10,6 +10,8 @@ struct Display {
     Arc arc{};
     float potential=0;
     unsigned discharges=0;
+    int young=0,hunters=0;
+    unsigned births=0,catches=0;
     int clusters=0;
     unsigned impacts=0,splits=0;
     float contact=0;
@@ -17,7 +19,7 @@ struct Display {
     float heat=0,gravity=0;
     std::array<Drop,16> drops{};
     std::array<float,4> moisture{},offset{};
-    struct Dot { float pan, speed, progress, duration, level, age; int head; int kind=0; float x=0,y=0,hit=0; int bond=-1; int sign=0,slot=-1,peer=-1; };
+    struct Dot { float pan, speed, progress, duration, level, age; int head; int kind=0; float x=0,y=0,hit=0; int bond=-1; int sign=0,slot=-1,peer=-1; int generation=0,role=0,follow=-1; float hunt=0; };
     std::array<Dot,256> dots{};
     int count=0;
     float seconds=0, bpm=120, sampleRate=48000;

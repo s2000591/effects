@@ -77,6 +77,16 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
     CHARGE 1 ja Avaruuspöly. Hiljaisessa tai harvassa kentässä purkauksia voi
     syntyä harvoin. FIELD kaartaa eri etumerkkien liikeratoja vastakkaisiin suuntiin.
     FIELDin etumerkki vaihtaa kaarteen suunnan. Kentät toimivat myös editori suljettuna.
+  - LIFE käynnistää kokeellisen parven. Valitse ensin Avaruuspöly ja kytke LIFE päälle.
+    Tavalliset rakeet seuraavat lähellä liikkuvia naapureita ja väistävät saalistajia.
+    Joka seitsemäs tavallinen rae on punainen saalistaja. Saaliin ääni vaimenee
+    ja saalistajan taso nousee hetkeksi. HUNTERS ja YOUNG näyttävät aktiiviset
+    yksilöt, CAUGHT on saaliiden kertymä. Yhteysviivat näyttävät lähinaapurin.
+    Vihreät jälkeläiset perivät suunnan, lukupään ja nopeuden. Vire muuttuu
+    enintään 18 senttiä sukupolvea kohti. Kesto on 45–440 ms ja taso 58 %
+    vanhemman tasosta. Jälkeläisiä syntyy enintään kolmessa sukupolvessa
+    ja niitä on kerralla enintään 24. LIFE toimii ilman COLLIDEa. Kun LIFE
+    sammutetaan, jäljellä olevat rakeet soivat loppuun.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -87,7 +97,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 62 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 63 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus
