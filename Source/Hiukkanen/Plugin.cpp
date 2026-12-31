@@ -52,10 +52,16 @@ class Processor final : public juce::AudioProcessor {
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p43",1},juce::String::fromUTF8("D / Reverse chance"),float(0),float(1),float(0.1)));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p44",1},juce::String::fromUTF8("D / Spread"),float(0),float(1),float(0.6)));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p45",1},juce::String::fromUTF8("D / Level"),float(0),float(1),float(0.5)));
+        for(int i=0;i<4;i++)
+            list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{hiu::id(46+i),1},
+                juce::String::charToString(juce::juce_wchar('A'+i))+" / Pan",-1.f,1.f,0.f));
+        list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p50",1},"Rain",0.f,1.f,0.f));
+        list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p51",1},"Wind",-1.f,1.f,0.f));
+        list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p52",1},"Dry time",.2f,12.f,3.f));
         return list;
     }
     juce::AudioProcessorValueTreeState state{*this,nullptr,"Parameters",layout()};
-    std::array<std::atomic<float>*,46> values{};
+    std::array<std::atomic<float>*,53> values{};
     hiu::Engine engine;
     hiu::DisplayPort screen;
 public:
@@ -92,6 +98,9 @@ public:
     void processBlock(juce::AudioBuffer<float>& audio,juce::MidiBuffer& midi) override {
         juce::ScopedNoDenormals noDenormals;
         auto& p=engine.p; int rule;
+        for(int i=0;i<4;i++) p.pan[i]=values[46+i]->load();
+        p.rain=values[50]->load(); p.wind=values[51]->load(); p.dry=values[52]->load();
+        engine.splash(screen.takeDrops());
         p.mix = values[0]->load();
         p.freeze = values[1]->load();
         p.feedback = values[2]->load();

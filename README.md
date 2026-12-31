@@ -17,6 +17,16 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
   Väri kertoo lukupään. Panorointi, sävelkorkeus ja rakeen ikä vaikuttavat sijaintiin.
   Pöly seuraa ulostulon monosumman kahdeksaa taajuuskaistaa. Se on visuaalinen
   jälki, eikä pölypisteitä lasketa rakeiksi. Pyörähdys kestää noin 35 s tavoitenopeudella.
+  - Vedä tyhjää taustaa kääntääksesi näkymää, zoomaa rullalla ja palauta kamera kaksoisklikillä.
+  - Vedä kirkasta ydintä vaakasuunnassa säätääksesi samanvärisen lukupään stereotasapainoa.
+    PAN, RAIN, WIND ja DRY ovat automatisoitavissa. Kameran asento on editorikohtainen.
+  - Oikea klikkaus pudottaa pisaran osutun ytimen ryhmään tai taustalla valittuun ryhmään.
+    Tämä on hetkellinen soittotapahtuma. RAIN tuottaa automaattisia pisaroita myös ilman editoria.
+  - Pisara putoaa 360 ms, antaa jouselle sivusysäyksen ja kastelee ryhmän. Märkyys
+    vaimentaa liikettä ja sekoittaa mukaan 650 Hz alipäästettyä ääntä. DRY on kuivumisaika
+    täydestä märkyydestä sekunteina. WIND liikuttaa ryhmiä eri vaiheissa.
+    Pisarat kohdistuvat lukupäihin, joten kastuminen jatkuu uusissa rakeissa. Sade ja
+    tuuli alkavat nollasta. Muut näkymät eivät sammuta niitä. Init palauttaa säätimet.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -27,7 +37,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 46 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 53 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus

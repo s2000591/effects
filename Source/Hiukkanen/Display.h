@@ -4,7 +4,10 @@
 #include <cstdint>
 
 namespace hiu {
+struct Drop { int head=0; float time=-1,side=0; };
 struct Display {
+    std::array<Drop,16> drops{};
+    std::array<float,4> moisture{},offset{};
     struct Dot { float pan, speed, progress, duration, level, age; int head; };
     std::array<Dot,256> dots{};
     int count=0;
@@ -22,7 +25,10 @@ class DisplayPort {
     std::atomic<int> phase{idle};
     static_assert(std::atomic<int>::is_always_lock_free);
     Display slot;
+    std::atomic<int> manual{0};
 public:
+    void splash(int head) noexcept { manual.fetch_or(1<<head,std::memory_order_relaxed); }
+    int takeDrops() noexcept { return manual.exchange(0,std::memory_order_relaxed); }
     bool poll(Display& dst) noexcept {
         const int state=phase.load(std::memory_order_acquire);
         if(state==ready) dst=slot;

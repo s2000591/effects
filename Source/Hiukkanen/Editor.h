@@ -64,6 +64,21 @@ class Editor final : public AudioProcessorEditor, private Timer {
     };
     std::array<Channel,4> channels;
     std::array<Slider,4> common;
+    std::array<Slider,7> weather;
+    struct Pick {Point<float> pt; int head;};
+    std::array<Pick,256> picks{};
+    int pickCount=0;
+    float zoom=1,tilt=0,origin=0;
+    bool turning=false;
+    Rectangle<int> skyArea() const { return field.reduced(17,27).withTrimmedBottom(30); }
+    void weatherLayout(){
+        bool visible=view.getSelectedId()==5;
+        int cell=(field.getWidth()-24)/4;
+        for(int i=0;i<7;++i){
+            weather[i].setVisible(visible && (i>=4 || i==selected));
+            weather[i].setBounds(field.getX()+65+std::max(0,i-3)*cell,field.getBottom()-31,cell-55,26);
+        }
+    }
     std::vector<std::unique_ptr<Tree::SliderAttachment>> sliders;
     std::vector<std::unique_ptr<Tree::ButtonAttachment>> buttons;
     std::vector<std::unique_ptr<Tree::ComboBoxAttachment>> menus;
@@ -138,7 +153,7 @@ class Editor final : public AudioProcessorEditor, private Timer {
         };
         constexpr int modes[][4]={{0,0,0,4},{0,0,0,0},{4,3,4,4},{1,2,1,3}};
         if(index==4) {
-            for(int j=0;j<46;j++){
+            for(int j=0;j<53;j++){
                 auto* p=tree.getParameter(id(j));
                 action(j,p->convertFrom0to1(p->getDefaultValue()));
             }
@@ -185,7 +200,7 @@ public:
             if(v==2) spectrum();
             if(v==5){
                 float dt=1.f/float(15<<std::clamp(fps.getSelectedId()-1,0,2));
-                rotation=std::fmod(rotation+.18f*dt,MathConstants<float>::twoPi);
+                if(!turning) rotation=std::fmod(rotation+.18f*dt,MathConstants<float>::twoPi);
                 std::array<float,8> power{};
                 for(int k=1;k<=1024;++k){
                     float hz=k*frame.sampleRate/2048.f;
@@ -211,6 +226,7 @@ private:
         const int w=std::min(1240,area.getWidth()), h=std::min(740,area.getHeight());
         if(w<2 || h<2) return;
         g.setColour(ink(0x050913));g.fillRect(area);
+        pickCount=0;
         if(!frame.count){
             label(g,"Waiting for grains",area,ink(0x9eb7c9),Justification::centred,15);
             return;
@@ -226,6 +242,7 @@ private:
         const int samples=std::clamp(32000/frame.count,120,1050);
         const float turn=MathConstants<float>::twoPi;
         float ca=std::cos(rotation),sa=std::sin(rotation);
+        float ct=std::cos(tilt),st=std::sin(tilt);
         {
             Image::BitmapData map(mist,Image::BitmapData::readWrite);
             for(int i=0;i<frame.count;++i){
@@ -236,7 +253,7 @@ private:
                 float pitch=std::clamp(std::log2(std::abs(d.speed)),-2.f,2.f);
                 float sign=d.speed<0?-1.f:1.f;
                 // Seed only from properties that stay fixed for a grain's life.
-                uint32_t seed=uint32_t((d.pan+2.f)*100003.f)+7919u*(d.head+1);
+                uint32_t seed=uint32_t((d.speed>0?1.f:2.f)*100003.f+d.duration*821.f)+7919u*(d.head+1);
                 auto noise=[&](){seed=1664525u*seed+1013904223u;return float(seed>>8)/16777216.f-.5f;};
                 for(int k=0;k<=samples;k++){
                     int band=k%8;
@@ -249,10 +266,14 @@ private:
                     float z=radius*std::sin(phase)+spread*(noise()+noise());
                     float y=.17f*pitch+.16f*std::sin(phase*2+rotation)+.19f*d.pan
                             +spread*(noise()+noise())+(k?(band-3.5f)*.052f*bands[band]:0.f);
-                    float depth=sa*x+ca*z;
+                    float z1=sa*x+ca*z;
+                    y+=.22f*frame.moisture[d.head];
+                    float depth=st*y+ct*z1;
+                    y=ct*y-st*z1;
                     float scale=1.f/(1.f-.26f*depth);
                     float u=(ca*x-sa*z)*scale;
-                    float px=.5f+.41f*u+.14f*d.pan,py=.5f+.48f*(y-.36f*depth+.18f*u)*scale;
+                    float px=.5f+zoom*(.38f*u+.12f*d.pan+.15f*frame.offset[d.head]);
+                    float py=.5f+zoom*.44f*(y-.36f*depth+.18f*u)*scale;
                     if(!k){
                         cores[count++]={px,py,depth,amp,d.head};
                         continue;
@@ -270,18 +291,48 @@ private:
         }
         g.drawImage(mist,area.toFloat());
         std::sort(cores.begin(),cores.begin()+count,[](const Core& a,const Core& b){return a.z<b.z;});
+        Point<float> centres[4]{};
+        float weights[4]{};
         for(int i=0;i<count;++i){
             auto c=cores[i];
             float x=area.getX()+area.getWidth()*c.x,y=area.getY()+area.getHeight()*c.y;
             float size=(1.f+.49f*c.z)*(.8f+.38f*c.light);
             float r=3.1f*size, halo=r*17;
-            auto col=tint(c.head);
+            picks[pickCount++]={{x,y},c.head};
+            centres[c.head]+=Point<float>(x,y)*c.light;
+            weights[c.head]+=c.light;
+            auto col=tint(c.head).interpolatedWith(ink(0x5bcfff),.45f*frame.moisture[c.head]);
             ColourGradient glow(col.withAlpha(.86f*c.light),x,y,col.withAlpha(0.f),x+halo,y,true);
             glow.addColour(.12,col.withAlpha(.39f*c.light));
             glow.addColour(.38,col.withAlpha(.115f*c.light));
             g.setGradientFill(glow);g.fillEllipse(x-halo,y-halo,2*halo,2*halo);
             g.setColour(col.interpolatedWith(Colours::white,.68f).withAlpha(c.light));
             g.fillEllipse(x-r,y-r,2*r,2*r);
+            if(frame.moisture[c.head]>.02f){
+                g.setColour(ink(0x95eaff).withAlpha(.8f*frame.moisture[c.head]*c.light));
+                g.drawEllipse(x-r-3,y-r-3,2*r+6,2*r+6,1.f);
+            }
+        }
+        for(const auto& drop:frame.drops){
+            if(drop.time<0 || weights[drop.head]<=0) continue;
+            auto p=centres[drop.head]/weights[drop.head];
+            float x=p.x+drop.side*22,y=p.y;
+            if(drop.time<.36f){
+                float t=drop.time/.36f;
+                float yy=area.getY()+(y-area.getY())*t*t;
+                float xx=x-55*value(51)*(1-t);
+                g.setGradientFill(ColourGradient(ink(0xc3f7ff),xx,yy,ink(0x58abff).withAlpha(0.f),xx-8*value(51),yy-44,true));
+                g.drawLine(xx,yy,xx-8*value(51),yy-44,2);
+                g.fillEllipse(xx-2.4f,yy-3.5f,4.8f,7);
+            }else{
+                float t=(drop.time-.36f)/.62f,r=6+100*t;
+                g.setColour(ink(0x93e2ff).withAlpha(.8f*(1-t)));
+                g.drawEllipse(x-r,y-.34f*r,2*r,.68f*r,1.5f);
+                for(int j=0;j<12;++j){
+                    float a=turn*j/12.f;
+                    g.fillEllipse(x+r*std::cos(a),y+.34f*r*std::sin(a)-130*t*(1-t),2.6f,2.6f);
+                }
+            }
         }
     }
     void waveform(Graphics& g) {
@@ -322,8 +373,15 @@ private:
         auto muted=ink(0x91aab3);
         int mode=view.getSelectedId();
         if(mode==5){
-            nebula(g,bounds.expanded(25,0));
-            label(g,"CORE = GRAIN     /     COLOUR = HEAD     /     DUST = OUTPUT SPECTRUM",field.withTop(bounds.getBottom()),muted);
+            nebula(g,skyArea());
+            const char* names[]={"PAN","RAIN","WIND","DRY"};
+            int cell=(field.getWidth()-24)/4;
+            for(int j=0;j<4;j++) label(g,j?String(names[j]):String::charToString(juce_wchar('A'+selected))+" PAN",
+                {field.getX()+10+j*cell,field.getBottom()-31,55,26},j?muted:tint(selected));
+            label(g,"Drag sky to turn   /   Wheel to zoom   /   Drag core to pan   /   Right-click to rain",
+                  {field.getX(),field.getBottom()-57,field.getWidth(),24},muted);
+            label(g,"WATER    "+String(int(100*frame.moisture[selected]))+" %     /     ZOOM    "+String(zoom,2)+" x",
+                  {field.getCentreX()-134,field.getY()+3,268,20},ink(0x90dfff));
             return;
         }
         if(mode==2) {
@@ -463,6 +521,19 @@ public:
         view.setComponentID("view"); patch.setComponentID("factory");
         addAndMakeVisible(view); view.addItemList({"Cloud","Spectrum","Orbit","Weave","Nebula"},1);
         view.setSelectedId(1,dontSendNotification);
+        for(int j=0;j<7;j++){
+            auto& s=weather[j];
+            addAndMakeVisible(s);
+            s.setComponentID(id(46+j));
+            s.setSliderStyle(Slider::LinearHorizontal);
+            s.setTextBoxStyle(Slider::TextBoxRight,false,56,20);
+            s.setColour(Slider::trackColourId,j<4?tint(j):ink(0x55badf));
+            sliders.push_back(std::make_unique<Tree::SliderAttachment>(tree,id(46+j),s));
+            s.setNumDecimalPlacesToDisplay(2);
+            if(j==6) s.setTextValueSuffix(" s");
+            s.setDoubleClickReturnValue(true,j==6?3.:0.);
+        }
+        view.onChange=[this]{weatherLayout();repaint();};
         addAndMakeVisible(fps); fps.addItemList({"15 fps","30 fps","60 fps"},1);
         fps.setSelectedId(2,dontSendNotification);
         fps.onChange=[this]{startTimerHz(15<<(fps.getSelectedId()-1));};
@@ -494,6 +565,7 @@ public:
         buffer={18,65,w-36,92};
         int top=h-258;
         field={18,166,w-36,(focus?h-18:top-10)-166};
+        weatherLayout();
         if(focus)return;
         int cell=(w-36)/4;
         for(int i=0;i<4;i++){
@@ -539,6 +611,21 @@ public:
               {18,h-29,w-36,20},soft,Justification::centredLeft);
     }
     void mouseDown(const MouseEvent& e) override {
+        if(view.getSelectedId()==5 && skyArea().contains(e.getPosition())){
+            int hit=-1;
+            float best=18;
+            for(int i=0;i<pickCount;i++){
+                float dist=picks[i].pt.getDistanceFrom(e.position);
+                if(dist<best){best=dist;hit=picks[i].head;}
+            }
+            if(hit>=0) choose(hit);
+            if(e.mods.isPopupMenu()){port.splash(selected);return;}
+            if(hit<0){initialYaw=rotation;initialTilt=tilt;turning=true;return;}
+            drag=46+hit;
+            origin=value(drag);
+            tree.getParameter(id(drag))->beginChangeGesture();
+            return;
+        }
         if(!buffer.contains(e.getPosition()))return;
         for(int i=0;i<4;i++){
             float x=buffer.getRight()-buffer.getWidth()*value(9+i*10)/30;
@@ -549,11 +636,33 @@ public:
         mouseDrag(e);
     }
     void mouseDrag(const MouseEvent& e) override {
+        if(turning){
+            rotation=initialYaw+.009f*e.getDistanceFromDragStartX();
+            tilt=std::clamp(initialTilt+.009f*e.getDistanceFromDragStartY(),-1.5f,1.5f);
+            repaint();return;
+        }
         if(drag<0)return;
+        if(drag>=46){
+            float pan=origin+3.f*e.getDistanceFromDragStartX()/field.getWidth();
+            tree.getParameter(id(drag))->setValueNotifyingHost(std::clamp(.5f+.5f*pan,0.f,1.f));
+            return;
+        }
         tree.getParameter(id(drag))->setValueNotifyingHost(
             std::clamp(float(buffer.getRight()-e.x)/buffer.getWidth(),0.f,1.f));
     }
+    float initialYaw=0,initialTilt=0;
+    void mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& wheel) override {
+        if(view.getSelectedId()!=5 || !skyArea().contains(e.getPosition())) return;
+        zoom=std::clamp(zoom*std::exp(wheel.deltaY),.5f,3.f);
+        repaint();
+    }
+    void mouseDoubleClick(const MouseEvent& e) override {
+        if(view.getSelectedId()==5 && skyArea().contains(e.getPosition())){
+            zoom=1;tilt=rotation=0;repaint();
+        }
+    }
     void endDrag(){
+        turning=false;
         if(drag>=0) tree.getParameter(id(drag))->endChangeGesture();
         drag=-1;
     }

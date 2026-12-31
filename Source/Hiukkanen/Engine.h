@@ -19,6 +19,8 @@ struct Params {
     bool freeze=false;
     float mix=.6f, feedback=0, root=60, wear=0, bpm=120;
     int rule=90;
+    std::array<float,4> pan{};
+    float rain=0,wind=0,dry=3;
 };
 class Engine {
     struct Grain {
@@ -44,6 +46,56 @@ class Engine {
     double bucket=0;
     float random() { seed=1664525u*seed+1013904223u; return (seed>>8)/16777216.f; }
 
+    // One spring per head keeps the splash alive across successive short grains.
+    struct Motion {
+        float x=0,v=0,water=0,pan=0,damp=0;
+        Frame low{};
+    };
+    std::array<Motion,4> motion{};
+    std::array<Drop,16> drops{};
+    uint32_t weatherSeed=373;
+    double clockHz=0;
+    float nextRain=0, gust=0, smooth=0, cutoff=0;
+    float weatherRandom(){
+        weatherSeed=1664525u*weatherSeed+1013904223u;
+        return float(weatherSeed>>8)/16777216.f;
+    }
+    void launch(int head){
+        for(auto& d:drops) if(d.time<0){
+            d={head,0,2*weatherRandom()-1}; break;
+        }
+    }
+    void physics(){
+        constexpr float dt=.005f;
+        gust=std::fmod(gust+dt*2,6.2831853f);
+        if(p.rain>0){
+            nextRain-=dt*12*p.rain;
+            if(nextRain<=0){
+                int active[4],n=0;
+                for(int i=0;i<4;++i) if(p.h[i].enabled) active[n++]=i;
+                if(n) launch(active[int(weatherRandom()*n)]);
+                nextRain=.55f+.9f*weatherRandom();
+            }
+        }else nextRain=0;
+        for(auto& d:drops) if(d.time>=0){
+            float prev=d.time;
+            d.time+=dt;
+            if(prev<.36f && d.time>=.36f){
+                auto& m=motion[d.head];
+                m.v=std::clamp(m.v+(d.side<0?1.f:-1.f)*(6+4*std::abs(d.side)),-14.f,14.f);
+                m.water=std::min(1.f,m.water+.68f);
+            }
+            if(d.time>.98f) d.time=-1;
+        }
+        for(int i=0;i<4;i++){
+            auto& m=motion[i];
+            m.water=std::max(0.f,m.water-dt/p.dry);
+            float target=p.wind*(.46f+.22f*std::sin(gust+i*1.5f));
+            m.v+=dt*(140*(target-m.x)-(7+6*m.water)*m.v);
+            m.x+=dt*m.v;
+            if(std::abs(m.x)+std::abs(m.v)<1.e-6f && !p.wind) m.x=m.v=0;
+        }
+    }
     void burst(int i, int note, float vel, bool backwards) {
         const auto& h=p.h[i];
         const double ratio=std::exp2((h.tune+(note<0?0:note-p.root))/12.);
@@ -91,8 +143,15 @@ class Engine {
     }
 public:
     Params p;
+    void splash(int mask){
+        for(int i=0;i<4;i++) if(mask&(1<<i)) launch(i);
+    }
     void capture(Display& d) const noexcept {
-        d.count=0;
+        d.count=0; d.drops=drops;
+        for(int i=0;i<4;i++){
+            d.moisture[i]=motion[i].damp;
+            d.offset[i]=motion[i].pan;
+        }
         d.seconds=float(valid/rate);
         d.sampleRate=float(rate);
         d.bpm=p.bpm;
@@ -105,7 +164,8 @@ public:
             d.output[j]=output[(cursor+j)%output.size()];
         for(const auto& g:pool) {
             if(!g.left || !p.h[g.head].enabled) continue;
-            const auto l=g.l*g.l, r=g.r*g.r;
+            const float pan=motion[g.head].pan;
+            const auto l=g.l*g.l*(1-pan), r=g.r*g.r*(1+pan);
             const float t=float(g.left)/g.length, w=4*t*(1-t);
             double distance=write-g.pos;
             if(distance<0) distance+=buf.size();
@@ -116,6 +176,8 @@ public:
     }
     void prepare(double sr) {
         *this=Engine{};
+        smooth=float(1-std::exp(-110/sr));
+        cutoff=float(1-std::exp(-6.2831853*650/sr));
         rate=sr; buf.resize(size_t(sr*30)+8);
         for(unsigned i=0;i<4;i++) rows[i]=1u<<(10+i);
     }
@@ -151,18 +213,43 @@ public:
                 wait[i]+=h.mode==Cloud?rate/h.density:rate*60/(p.bpm*std::max(1.f,std::round(h.density/4)));
             }
         }
-        Frame sum{};
+        clockHz+=200;
+        if(clockHz>=rate){clockHz-=rate;physics();}
+        Frame sum{}, groups[4]{};
+        bool moving=false;
+        for(int i=0;i<4;i++){
+            auto& m=motion[i];
+            float target=std::clamp(p.pan[i]+m.x,-1.f,1.f);
+            m.pan+=smooth*(target-m.pan);
+            m.damp+=smooth*(m.water-m.damp);
+            if(!target && std::abs(m.pan)<1.e-6f) m.pan=0;
+            if(!m.water && m.damp<1.e-6f) m.damp=0;
+            moving|=m.pan!=0 || m.damp!=0;
+        }
         for(auto& g:pool) if(g.left) {
             int a=int(g.pos), b=a+1==int(buf.size())?0:a+1;
             float f=float(g.pos-a), t=float(g.left)/g.length;
             float w=4*t*(1-t); w*=w*p.h[g.head].gain;
             if(p.h[g.head].enabled) {
-                sum.l+=w*g.l*(buf[a].l+f*(buf[b].l-buf[a].l));
-                sum.r+=w*g.r*(buf[a].r+f*(buf[b].r-buf[a].r));
+                auto& bus=moving?groups[g.head]:sum;
+                bus.l+=w*g.l*(buf[a].l+f*(buf[b].l-buf[a].l));
+                bus.r+=w*g.r*(buf[a].r+f*(buf[b].r-buf[a].r));
             }
             --g.left; g.pos+=g.step;
             if(g.pos<0) g.pos+=buf.size();
             if(g.pos>=buf.size()) g.pos-=buf.size();
+        }
+        if(moving) for(int i=0;i<4;i++){
+            auto& m=motion[i];
+            auto s=groups[i];
+            if(m.damp>0){
+                m.low.l+=cutoff*(s.l-m.low.l);
+                m.low.r+=cutoff*(s.r-m.low.r);
+                s.l+=m.damp*(m.low.l-s.l);
+                s.r+=m.damp*(m.low.r-s.r);
+            }else m.low={};
+            sum.l+=s.l*std::sqrt(1-m.pan);
+            sum.r+=s.r*std::sqrt(1+m.pan);
         }
         last={std::tanh(sum.l),std::tanh(sum.r)};
         wet+=float(180/rate)*(p.mix-wet);

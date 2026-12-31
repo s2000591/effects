@@ -19,7 +19,7 @@ int main() {
     processor.prepareToPlay(48000,800);
     std::cerr<<"Opening editor, parameters: "<<processor.getParameters().size()<<std::endl;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
-    if(!editor || processor.getParameters().size()!=46) return 1;
+    if(!editor || processor.getParameters().size()!=53) return 1;
     auto& ui=static_cast<hiu::Editor&>(*editor);
     auto* preset=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("factory"));
     auto* view=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("view"));
@@ -32,6 +32,13 @@ int main() {
             preset->setSelectedId(tick==0?1:3,juce::sendNotificationSync);
         if(tick==500) view->setSelectedId(3,juce::sendNotificationSync);
         if(tick==550) view->setSelectedId(5,juce::sendNotificationSync);
+        if(tick==560){
+            for(int j=50;j<=52;j++){
+                auto* slider=dynamic_cast<juce::Slider*>(ui.findChildWithID("p"+juce::String(j)));
+                if(!slider || !slider->isVisible()) return 15;
+                slider->setValue(j==50?.85:j==51?.42:3.,juce::sendNotificationSync);
+            }
+        }
         if(tick==670) view->setSelectedId(2,juce::sendNotificationSync);
         for(int i=0;i<800;i++){
             double t=(tick*800+i)/48000.;
@@ -70,5 +77,5 @@ int main() {
     if(!editor) return 8;
     editor.reset();
     processor.releaseResources();
-    std::cout<<"Hiukkanen editor: 46 parameters, five views, resize and reopen OK\n";
+    std::cout<<"Hiukkanen editor: 53 parameters, five views, resize and reopen OK\n";
 }

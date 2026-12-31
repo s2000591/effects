@@ -62,4 +62,32 @@ int main(){
             require(picture.fabric[0][14]!=0,"missing weave row");
         }
     }
+
+    hiu::Engine rain;
+    rain.prepare(48000);
+    for(auto& h:rain.p.h) h.enabled=false;
+    rain.p.h[0].enabled=true;rain.p.h[0].spread=0;rain.p.h[0].reverse=0;
+    rain.p.dry=1;
+    auto run=[&](int n){
+        for(int i=0;i<n;++i){
+            auto v=rain.tick({.2f,.2f});
+            require(std::isfinite(v.l+v.r),"invalid splash");
+        }
+        rain.capture(picture);
+    };
+    run(48000);
+    screen.splash(0);rain.splash(screen.takeDrops());
+    require(!screen.takeDrops(),"manual event repeated");
+    run(12000);
+    require(!picture.moisture[0] && picture.drops[0].time>0,"fall time");
+    run(9600);
+    require(picture.moisture[0]>.4f && std::abs(picture.offset[0])>.1f,"impact");
+    require(!picture.moisture[1] && !picture.offset[1],"splash leaked");
+    run(48000*4);
+    require(!picture.moisture[0] && std::abs(picture.offset[0])<.001f,"did not dry");
+    rain.p.pan[0]=1;run(48000);
+    auto stereo=rain.tick({.2f,.2f});
+    require(stereo.r>stereo.l,"pan");
+    rain.p.rain=1;rain.p.wind=-1;run(96000);
+    require(picture.moisture[0]>.5f,"auto rain");
 }
