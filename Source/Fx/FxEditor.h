@@ -56,7 +56,7 @@ private:
 
     FxProcessor& proc;
     FxLook look;
-    juce::Label title, desc;
+    juce::Label title, desc, correction;
     juce::ComboBox algoBox, divBox, page;
     juce::TextButton undo{"Kumoa"}, redo{"Tee uudelleen"}, ab{"A / B"}, save{"Tallenna"}, load{"Avaa"};
     juce::ValueTree other;

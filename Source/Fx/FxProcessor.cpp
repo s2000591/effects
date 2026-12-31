@@ -195,6 +195,7 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     engine.process (L, R, n, bpm, ppq, scL, scR);
+    compensationDb = engine.algo (engine.current())->correctionDb();
     safety.process (L, R, n);
     for (int ch = 2; ch < main.getNumChannels(); ++ch) main.clear (ch, 0, n);
 

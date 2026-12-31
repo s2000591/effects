@@ -61,6 +61,7 @@ public:
     virtual void process (float& l, float& r) = 0;           // palauttaa valmiin (märän) signaalin
     virtual void noteOn (int) {}
     virtual void noteOff (int) {}
+    virtual float correctionDb() const { return 0; }
     virtual int latency() const { return 0; }
     // käyttöliittymän kuvaaja (valinnainen): täyttää out-taulukon, palauttaa true jos algoritmilla on kuvaaja
     virtual bool visual (std::vector<float>&) const { return false; }

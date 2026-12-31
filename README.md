@@ -1,4 +1,4 @@
-# Effects 0.9.0 · 22 VST3-efektiä
+# Effects 0.9.1 · 22 VST3-efektiä
 
 **[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
 
@@ -12,6 +12,12 @@
 | Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
 
 Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
+
+## 0.9.1 – Auto Gain
+
+Isku, Spektriprässi ja Vaakataso saivat valinnaisen automaattisen tasonkorjauksen.
+Punnuksen Pika-tila mittaa nyt ääntä. Punnuksen muut mallit ja Puristin käyttävät edelleen omia säätimiään.
+Katossa ulostulon määrää huippuraja. [Käyttö ja mittausperiaate](docs/Efektijako.md#auto-gain)
 
 ## Hiukkanen – oma editori
 

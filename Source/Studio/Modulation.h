@@ -3,6 +3,7 @@
 #include "../Fx/LambdaAlgo.h"
 #include "Modulators.h"
 #include "Dynamics.h"
+#include "../Common/AutoGain.h"
 #include "KhFilters.h"
 
 namespace fxp
@@ -189,6 +190,30 @@ inline AlgoDef makePump()
     return d;
 }
 
+class TransientProcessor final : public Algo
+{
+    kfx::Transientti shaper;
+    mixdsp::AutoGain compensation;
+    bool enabled = false;
+    float level = 1;
+public:
+    void prepare(double rate) override { shaper.prepare(rate); compensation.prepare(rate); }
+    void reset() override { shaper.reset(); compensation.reset(); }
+    void apply(const float* p, const Ctx&) override {
+        shaper.set(p[0], p[1], 0);
+        level = std::pow(10.f, p[2] / 20);
+        enabled = p[3] > .5f;
+    }
+    void process(float& l, float& r) override {
+        const float dl = l, dr = r;
+        shaper.process(l, r);
+        const float gain = compensation.process(dl, dr, l, r, enabled) * level;
+        l *= gain;
+        r *= gain;
+    }
+    float correctionDb() const override { return compensation.correctionDb(); }
+};
+
 inline AlgoDef makeTrans()
 {
     AlgoDef d; d.id = "trans"; d.name = "Transientti";
@@ -196,10 +221,10 @@ inline AlgoDef makeTrans()
     d.params = {
         pf ("att", "Isku", -1, 1, 0.5f, "", "− = pehmeämpi, + = terävämpi isku"),
         pf ("sus", "Sustain", -1, 1, 0, "", "− = kuivempi, + = pidempi häntä"),
-        pf ("out", "Taso", -12, 12, 0, "dB", "Lähtötaso"),
+        pf ("out", "Taso", -12, 12, 0, "dB", "Käsitellyn äänen taso automaattisen korjauksen jälkeen"),
+        pt ("auto", "Auto Gain", false, "Tasaa keskimääräistä voimakkuutta hitaasti. Iskun ja hännän ero säilyy."),
     };
-    d.make = maker<kfx::Transientti> ([] (kfx::Transientti& a, double fs) { a.prepare (fs); },
-        [] (kfx::Transientti& a, const float* p, const Ctx&) { a.set (p[0], p[1], p[2]); });
+    d.make = [] { return std::make_unique<TransientProcessor>(); };
     return d;
 }
 

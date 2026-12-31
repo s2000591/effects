@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include "../Common/AutoGain.h"
 #include <cmath>
 
 namespace mixbus {
@@ -36,10 +37,12 @@ struct Engine {
     int delay=0,hold=0,pos=0,clock=0;
     float buffer[2][2048]{};
     Values v{};
+    mixdsp::AutoGain stereoMatch;
     int style=clean;
     float rmsPower=0,rmsRate=0,memory=0,charge=0,colour=0,drive=0;
     void prepare(double rate){
         *this=Engine{};sr=float(rate);delay=std::clamp(int(sr*.003f),1,2047);
+        stereoMatch.prepare(rate);
         smoothing=1-std::exp(-200/sr);agc=1-std::exp(-1.6f/sr);
     }
     void configure(const Values& settings,int kind,int selected=clean){
@@ -115,8 +118,13 @@ struct Engine {
             width+=smoothing*(v[0]*.01f-width);cut+=smoothing*(float(v[1]>0)-cut);
             mono+=smoothing*(float(v[2]==1)-mono);side+=smoothing*(float(v[2]==2)-side);
             s=(s-cut*low)*width;
-            l=((1-side)*m+(1-mono)*s)*level;
-            r=((1-side)*m-(1-mono)*s)*level;
+            // Only measure the normal stereo path. Solo monitoring fades the
+            // correction out with the existing mid/side crossfade.
+            const float factor=stereoMatch.process(l,r,m+s,m-s,autoGain);
+            const float stereo=1.f-std::clamp(mono+side,0.f,1.f);
+            const float trim=level*(1.f+stereo*(factor-1.f));
+            l=((1-side)*m+(1-mono)*s)*trim;
+            r=((1-side)*m-(1-mono)*s)*trim;
             ll+=agc*4*(l*l-ll);rr+=agc*4*(r*r-rr);lr+=agc*4*(l*r-lr);
             correlation=std::clamp(lr/std::sqrt(std::max(1.e-18f,ll*rr)),-1.f,1.f);
         }else{

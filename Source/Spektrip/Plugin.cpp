@@ -13,12 +13,15 @@ static State::ParameterLayout parameters(){
         p.add(std::make_unique<AudioParameterFloat>(ParameterID{ids[i],1},labels[i],
             NormalisableRange<float>(i==6?-24.f:0.f,i==6?9.f:100.f,.1f),defaults[i]));
     p.add(std::make_unique<AudioParameterBool>(ParameterID{"fine",1},"64 kaistaa",false));
+    p.add(std::make_unique<AudioParameterBool>(ParameterID{"auto",1},"Auto Gain",false));
     return p;
 }
 struct Processor final:AudioProcessor {
     State state{*this,nullptr,"Spektrip",parameters()};
     std::atomic<float>* raw[7]{};
     std::atomic<float>* fine=state.getRawParameterValue("fine");
+    std::atomic<float>* automatic=state.getRawParameterValue("auto");
+    std::atomic<float> compensation{0};
     Engine engine;
     std::atomic<bool> restart{false},frozen{false};
     std::atomic<int> learned{0};
@@ -44,12 +47,14 @@ struct Processor final:AudioProcessor {
         s.tame=raw[2]->load()*.01f;s.detail=raw[3]->load()*.01f;
         s.exaggerate=raw[4]->load()*.01f;s.mix=raw[5]->load()*.01f;
         s.output=Decibels::decibelsToGain(raw[6]->load());
+        s.match=automatic->load()>.5f;
         s.fine=fine->load()>.5f;s.frozen=frozen.load();
         if(s.frozen)for(int i=0;i<64;i++)s.target[i]=saved[i].load();
         auto* l=buffer.getWritePointer(0);
         auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
         for(int i=0;i<buffer.getNumSamples();i++)engine.process(l[i],r[i],s);
         for(int i=0;i<64;i++){level[i]=engine.level[i];gain[i]=engine.gain[i];curve[i]=engine.reference[i];}
+        compensation=engine.compensation.correctionDb();
         learned=int(engine.frames*double(Engine::H)*1000/getSampleRate());
     }
     void hold(){
@@ -92,13 +97,16 @@ struct Processor final:AudioProcessor {
 };
 struct Editor final:AudioProcessorEditor,private Timer {
     Processor& p;
-    ToggleButton fine{"64 kaistaa"};
+    ToggleButton fine{"64 kaistaa"},match{"Auto Gain"};
     TextButton hold,reset{"Opi alusta"};
     Slider knobs[7];
     std::unique_ptr<State::SliderAttachment> sliders[7];
-    std::unique_ptr<State::ButtonAttachment> selector;
+    std::unique_ptr<State::ButtonAttachment> selector,agc;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor){
-        setSize(770,430);
+        setSize(770,470);
+        addAndMakeVisible(match);match.setBounds(18,426,123,32);
+        match.setTooltip("Sovita käsitelty ääni viivekorjattuun tuloon ennen Mix- ja Ulos-säätöjä");
+        agc=std::make_unique<State::ButtonAttachment>(p.state,"auto",match);
         addAndMakeVisible(fine);fine.setBounds(335,14,115,32);
         selector=std::make_unique<State::ButtonAttachment>(p.state,"fine",fine);
         addAndMakeVisible(hold);hold.setBounds(455,14,166,32);
@@ -123,6 +131,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
         g.fillAll(Colour(0xff19242b));g.setColour(Colour(0xffeee6ce));g.setFont(22.f);
         g.drawText("SPEKTRIPRÄSSI",18,11,214,36,Justification::centredLeft);
         g.setFont(14.f);g.drawText(p.frozen?String("LUKITTU"):String(p.learned.load()*.001,1)+" s",222,11,99,36,Justification::centred);
+        g.drawText("Korjaus "+String(p.compensation.load(),1)+" dB",146,426,184,32,Justification::centredLeft);
         g.setColour(Colour(0xff0f191f));g.fillRoundedRectangle(16,60,738,220,6.f);
         g.setColour(Colour(0xffacc1c6));
         g.drawText("TULOTASO     /     keltainen = tavoite suhteessa kokonaisenergiaan",30,63,695,22,Justification::centredLeft);

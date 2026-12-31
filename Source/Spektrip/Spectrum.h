@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "../Common/AutoGain.h"
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -8,7 +9,7 @@ namespace spectrum {
 using Curve=std::array<float,64>;
 struct Params {
     float depth=.42f,neighbour=.5f,tame=.4f,detail=.12f,exaggerate=0,mix=1,output=1;
-    bool fine=false,frozen=false;
+    bool fine=false,frozen=false,match=false;
     Curve target{};
 };
 struct Engine {
@@ -22,10 +23,12 @@ struct Engine {
     std::array<int,N> rev{};
     std::array<int,N/2+1> band{};
     Curve count{},average{},gain{},level{},reference{},mastered{};
+    mixdsp::AutoGain compensation;
     int pos=0,frames=0;
     float rate=48000,blend=1,trim=1,weight=0;
     void resetLearn(){average={};weight=0;frames=0;reference={};}
     void prepare(double sr){
+        compensation.prepare(sr);
         rate=float(sr);pos=0;gain={};resetLearn();
         for(auto& x:input)x.fill(0);
         for(auto& x:acc)x.fill(0);
@@ -113,9 +116,12 @@ struct Engine {
     void process(float& left,float& right,const Params& p){
         float x[2]={left,right},y[2];
         blend+=slew*(p.mix-blend);trim+=slew*(p.output-trim);
+        // The circular input buffer holds the dry sample exactly N samples ago.
+        const float factor=compensation.process(input[0][pos],input[1][pos],
+                                                acc[0][pos],acc[1][pos],p.match);
         for(int c=0;c<2;c++){
             float dry=input[c][pos];
-            y[c]=(dry+blend*(acc[c][pos]-dry))*trim;
+            y[c]=(dry+blend*(acc[c][pos]*factor-dry))*trim;
             input[c][pos]=std::isfinite(x[c])?x[c]:0;acc[c][pos]=0;
         }
         pos=(pos+1)%N;

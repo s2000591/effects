@@ -55,6 +55,10 @@ jobs:
           foreach ($plugin in Get-Content build/${{ matrix.group }}.txt) {
             Copy-Item -Recurse "build/${plugin}_artefacts/Release/VST3/$plugin.vst3" dist/ -ErrorAction Stop
           }
+      - name: Test Auto Gain and state recall in the built VST3 plugins
+        if: matrix.group == 'Mix'
+        shell: pwsh
+        run: ./build/MixHostTest_artefacts/Release/MixHostTest.exe (Resolve-Path dist).Path
       - uses: actions/upload-artifact@v4
         with:
           name: Group-${{ matrix.group }}

@@ -1,4 +1,4 @@
-# Efektien käyttö ja ylläpito · 0.9.0
+# Efektien käyttö ja ylläpito · 0.9.1
 
 ## Mistä aloitan?
 
@@ -39,6 +39,27 @@
 Uusissa 12 insertissä Mix on lineaarinen. Yleiset leikkaukset ja leveys koskevat käsiteltyä signaalia. Tahdistus ja jäädytys ovat käytettävissä niitä tukevissa malleissa. Vaihto häivyttää käsitellyn äänen hetkeksi kuivaan. Iskussa ja Tulivuoressa ei tarvita algoritmivalikkoa.
 
 Ensimmäinen A/B-painallus kopioi nykyiset säädöt toiseen vertailutilaan. Muokkaa ja vaihda takaisin. Vertailumuisti on editorin avaamisen ajan käytössä. Avaa ja Tallenna käsittelevät yhden pluginin XML-asetuksia. Tiedostoon ja DAW-projektiin tallentuvat parametrit, äänipuskurit jäävät ulkopuolelle. A/B-vaihto ja asetusten lataus tyhjentävät kumoamishistorian. Oletukset palauttaa vain valitun algoritmin.
+
+## Auto Gain
+
+Valitse edustava kohta raidasta, kytke Auto Gain ja anna mittauksen tasaantua muutama sekunti. Vertaa ohitukseen samalla kuunteluvoimakkuudella. Mittarin dB-luku kertoo automaattisen korjauksen. Ulos jää omaan käyttöösi. Jätä huipuille tilaa, sillä RMS-tasaus voi nostaa hetkellisiä huippuja. LUFS-mittaus ja huippujen rajoitus ovat erillisiä tehtäviä.
+
+| Plugin | Mitä Auto Gain tekee | Oletus |
+|---|---|---|
+| Isku | Vertaa transienttimuotoilun tulosta kuivaan ääneen ennen Taso- ja Mix-säätöjä. Hidas korjaus jättää alukkeen ja hännän erot kuultaviksi. | Pois |
+| Spektriprässi | Vertaa spektrikäsittelyä 2048 näytteellä viivästettyyn kuivaan ääneen. Mix 0 % antaa viivekorjatun kuivan signaalin. | Pois |
+| Vaakataso | Tasaa leveyden ja basson monottamisen vaikutusta stereossa. Mono- ja Sivut-kuuntelussa korjaus väistyy ja painike harmaantuu. | Pois |
+| Punnus | Laajan tilan korjaus on 0…+9 dB. Pika mittaa käsiteltyä ääntä ja ohittaa kompressorin sisäisen kiinteän noston. Erotuskuuntelu ohittaa korjauksen. | Päällä |
+| Puristin | Neljän kaistan yhteinen korjaus on enintään ±6 dB. | Päällä |
+| Katto | Rajoittimen jälkeen ei tule automaattista vahvistusta. | Ei valintaa |
+
+Isku, Spektriprässi, Vaakataso ja Punnuksen Pika käyttävät samaa stereoilmaisinta (Source/Common/AutoGain.h). Se vertaa sisään- ja ulostulon keskineliöitä 10 ms jaksoissa. Molemmat kanavat saavat saman korjauksen. Mittauksen aikavakio on 800 ms ja korjauksen 500 ms. Raja on −12…+9 dB. Jos tulo on alle −65 dBFS tai käsitelty ääni alle −90 dBFS, oppiminen pysähtyy. Yli 250 ms tauolla korjaus palautuu kohti nollaa. Asetuksiin tallentuu kytkimen asento. Mittaus alkaa uudessa instanssissa alusta.
+
+### Testaus
+
+AutoGainTest tarkistaa 44,1, 48 ja 96 kHz:n taajuuksilla korjausrajat, hiljaisuuden, kytkimen, stereolinkityksen, kuivasekoituksen, manuaalisen ulostulotason ja kuuntelutilat. Iskun kokeessa käytetään puolen sekunnin välein toistuvaa vaimenevaa iskua. Spektriprässin testi tarkistaa viiveen sekä tilanteen, jossa suodatus ylittää sallitun korjauksen. MixTest ja PuristinTest kattavat lisäksi rajoittimen ja kompressorimallit.
+
+Windows-koonti lataa Mix-ryhmän kuusi valmista VST3-pakettia JUCE-isäntään (MixHostTest), käsittelee stereoääntä normaalisti ja ohituksella sekä tarkistaa Auto Gain -kytkinten tallentumisen ja palautumisen.
 
 ## Mihin uusi algoritmi kuuluu?
 

@@ -59,6 +59,7 @@ public:
     }
 
     PluginInfo info;
+    std::atomic<float> compensationDb { 0 };
     juce::UndoManager history;
     juce::AudioProcessorValueTreeState apvts;
 

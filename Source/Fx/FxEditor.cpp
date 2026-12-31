@@ -207,6 +207,12 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     addAndMakeVisible (prevBtn); addAndMakeVisible (nextBtn); addAndMakeVisible (resetBtn);
     for (Component* c : std::initializer_list<Component*>{ &prevBtn, &nextBtn, &algoBox })
         c->setVisible (names.size() > 1);
+    if (info.defs.front().id == "trans")
+    {
+        correction.setJustificationType (Justification::centred);
+        correction.setColour (Label::textColourId, look.accent);
+        addAndMakeVisible (correction);
+    }
     if (info.defs.front().id == "volcano")
     {
         for (int i = 1; i <= 8; ++i) page.addItem ("Oma / Tila " + String (i), i);
@@ -320,6 +326,8 @@ void FxEditor::preset (bool writing)
 
 void FxEditor::timerCallback()
 {
+    if (correction.isVisible())
+        correction.setText ("Auto Gain   " + String (proc.compensationDb.load(), 1) + " dB", dontSendNotification);
     undo.setEnabled (proc.history.canUndo());
     redo.setEnabled (proc.history.canRedo());
     const int a = proc.currentAlgo();
@@ -413,6 +421,7 @@ void FxEditor::resized()
     prevBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
     algoBox.setBounds (head.removeFromLeft (230).reduced (4, 2));
     page.setBounds (algoBox.getBounds());
+    correction.setBounds (algoBox.getBounds());
     nextBtn.setBounds (head.removeFromLeft (30).reduced (0, 2));
     head.removeFromLeft (8);
     resetBtn.setBounds (head.removeFromLeft (90).reduced (0, 2));
