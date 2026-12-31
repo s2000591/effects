@@ -45,6 +45,8 @@ void FxLook::apply (Colour original, const kh::ui::Skin* s)
 
 void FxLook::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, Slider& s)
 {
+    if (s.getProperties().contains ("rainPosition"))
+        pos = (float) (double) s.getProperties()["rainPosition"];
     const auto b = Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
     const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f;
     const auto c = b.getCentre();
@@ -60,6 +62,12 @@ void FxLook::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float po
     val.addCentredArc (c.x, c.y, r - 2, r - 2, 0.0f, jmin (from, ang), jmax (from, ang), true);
     g.setColour (acc);
     g.strokePath (val, PathStrokeType (3.0f, PathStrokeType::curved, PathStrokeType::rounded));
+    if(s.getProperties().contains("effective")){
+        float v=float(double(s.getProperties()["effective"]));
+        auto pt=c.getPointOnCircumference(r-2,start+v*(end-start));
+        g.setColour(ink);
+        g.fillEllipse(pt.x-3,pt.y-3,6,6);
+    }
     const float kr = r - 7.0f;
     g.setColour (dial);
     g.fillEllipse (c.x - kr, c.y - kr, kr * 2, kr * 2);
@@ -245,13 +253,20 @@ void FxPanel::glob (const char* id, const char* name, const char* unit, const ch
     globals.push_back (makeCtrl (id, s));
 }
 
-void FxPanel::finishPanel (int hz)
+void FxPanel::finishPanel (int hz, Component* display, int height, int toolbarHeight)
 {
+    inspector = display;
+    displayHeight = height;
+    if (inspector)
+    {
+        proc.trace.drain ([] (auto) {});
+        addAndMakeVisible (*inspector);
+    }
     const auto& info = proc.getInfo();
     int maxH = 0;
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
-    setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12 + displayHeight + toolbarHeight);
     buildAlgo (proc.currentAlgo());
     startTimerHz (hz);
 }
@@ -334,6 +349,7 @@ void FxPanel::resized()
 
     desc.setBounds (r.removeFromTop (kDesc).reduced (2, 4));
 
+    layoutToolbar (r);
     auto gb = r.removeFromTop (kGlobalH).reduced (0, 4);
     gGlobal.setBounds (gb);
     {
@@ -348,6 +364,7 @@ void FxPanel::resized()
         }
     }
 
+    if (inspector) inspector->setBounds (r.removeFromTop (displayHeight).reduced (0, 3));
     auto ab = r.removeFromTop (algoAreaH).reduced (0, 4);
     gAlgo.setBounds (ab);
     auto in = ab.reduced (10).withTrimmedTop (18);

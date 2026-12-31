@@ -32,26 +32,22 @@ static void shoot (fxp::PluginInfo info, const String& id, const File& dir, cons
     for (int a = 0; a < (int) p.getInfo().defs.size(); ++a)
     {
         std::cout << id << " / " << a << std::endl;
-        // Sadekone retains a one-choice parameter for old sessions. Its range
-        // has zero width, so never normalise or write it to select index 0.
         const bool fixed = p.getInfo().defs.size() == 1;
         auto* selector = p.apvts.getParameter ("algo");
         if (! fixed) {
             require (selector != nullptr, "Missing algorithm selector");
             selector->setValueNotifyingHost (selector->convertTo0to1 ((float) a));
         }
-        auto read = [&] (AudioProcessorParameter* param) {
-            if (fixed && param == selector) return p.apvts.getRawParameterValue ("algo")->load();
-            return param->getValue();
-        };
+        else require (selector == nullptr, "Unexpected single-choice parameter");
         require (p.currentAlgo() == a, "Wrong algorithm");
         std::vector<float> state;
-        for (auto* param : p.getParameters()) state.push_back (read (param));
+        for (auto* param : p.getParameters()) state.push_back (param->getValue());
         fxp::FxEditor ed (p, settings);
         auto* panel = findPanel (ed);
         require (panel && ed.parameterCount() == 0, "Missing panel or duplicate controls");
         auto verify = [&] {
             require (panel->isVisible() && findPanel (ed) == panel, "Panel replaced");
+            if (id == "Sadekone") require (panel->getWidth() == 1080 && panel->getHeight() == 728, "Missing tap map");
             int sliders = 0;
             for (auto* child : panel->getChildren())
             {
@@ -63,7 +59,7 @@ static void shoot (fxp::PluginInfo info, const String& id, const File& dir, cons
             require (sliders >= 5, "Missing global controls");
             size_t i = 0;
             for (auto* param : p.getParameters())
-                if (read (param) != state.at (i++))
+                if (param->getValue() != state.at (i++))
                     throw std::runtime_error ("Theme changed parameter: " + param->getName (90).toStdString());
         };
         for (int theme : {2,10,11,12,13,14,15})
@@ -125,7 +121,7 @@ int main (int argc, char** argv)
         shoot (std::move (k), "Kaiku", dir, settings);
         fxp::PluginInfo v; v.name = "Viive"; v.defs = fxp::viiveAlgos(); v.syncDefault = true; v.mixDefault = 0.35f; v.macro = true; v.accent = 0xffe8893a;
         shoot (std::move (v), "Viive", dir, settings);
-        fxp::PluginInfo s; s.name = "Sadekone"; s.defs = fxp::sadekoneAlgos(); s.syncDefault = true; s.divDefault = 13; s.mixDefault = 0.4f; s.macro = true; s.macroDefault = 0.3f; s.macroOnDefault = true; s.accent = 0xff4fc3c8;
+        fxp::PluginInfo s; s.name = "Sadekone"; s.editor = fxp::PluginInfo::Editor::rain; s.defs = fxp::sadekoneAlgos(); s.syncDefault = true; s.divDefault = 13; s.mixDefault = 0.4f; s.macro = true; s.macroDefault = 0.3f; s.macroOnDefault = true; s.accent = 0xff4fc3c8;
         shoot (std::move (s), "Sadekone", dir, settings);
         fxp::PluginInfo t; t.name = "Takaisku"; t.defs = fxp::takaiskuAlgos(); t.macro = true; t.accent = 0xfff1bd61; t.mixDefault = 0.4f;
         shoot (std::move (t), "Takaisku", dir, settings);

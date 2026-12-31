@@ -1,4 +1,5 @@
 #pragma once
+#include "EffectTrace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "FxEngine.h"
 #include "SafetyChain.h"
@@ -22,6 +23,7 @@ juce::String formatValue (const PSpec& p, float v);
 class FxProcessor : public juce::AudioProcessor, private juce::AsyncUpdater
 {
 public:
+    kfx::EffectTrace trace;
     explicit FxProcessor (PluginInfo info);
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -29,6 +31,8 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -73,6 +77,7 @@ private:
 
     FxEngine engine;
     juce::AudioBuffer<float> scBuf;
+    void render (juce::AudioBuffer<float>&, juce::MidiBuffer&, bool bypass);
     kh::SafetyChain safety;
     std::vector<std::vector<std::atomic<float>*>> algoParams;
     std::atomic<float>* pAlgo = nullptr;

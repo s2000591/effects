@@ -5,6 +5,12 @@
 
 | Tarve | VST3-kansion nimi | Koodi | Mitä kannattaa kokeilla |
 |---|---|---|---|
+| Häiritsevä sointi | Riivinrauta | Rii1 | Pysäytä kartta ja kuuntele erotus. |
+| Äänekkyys | Mastermittari | Mtr1 | Nollaa ennen koko kappaleen mittausta. |
+| Päällekkäisyys | Peitto | Pei1 | Tuo toinen raita sivuketjuun. |
+| Dynaaminen väistö | Vaisto | Vst9 | Ohjaa bassoa bassorummulla. |
+| Huippujen muotoilu | Leikkuri | Lek1 | Kuuntele erotus. |
+| A/B | Vertailu | Ver1 | Syötä referenssi sivuketjuun. |
 | Jälkikaiku | Kaiku | Kai1 | Kaikki 20 kaikua yhdessä. Spektrikaiussa kolme leveyskaistaa, Parvikaiussa oma 12 pisteen käyrä, Kuorokaiussa jäädytys ja Viritetyssä viritys. |
 | Toistot | Viive | Vii1 | 12 viivettä. Ilmakehä löytyy myös Kaiusta. |
 | Monihanaviive | Sadekone | Sad1 | 16 hanan sävelkorkeudet ja rytmit, kampa, palaute ja makro. |
@@ -14,8 +20,9 @@
 | Monikaistakompressio | Puristin | Pur7 | Käsittele eri taajuusalueita omilla asetuksilla. |
 | Spektridynamiikka | Spektriprassi | Spx8 | Tasoita yksittäisten taajuuksien korostumia. |
 | Rumpujen muoto | Isku | Isk9 | Erottele aluke ja häntä. |
+| Kickin ja basson yhteissoitto | Vaihemittari | Vhm9 | [Ajoitus, polariteetti, vaihekierto ja erotus](Vaihemittari.md). |
 | Stereon tarkistus | Vaakataso | Vaa8 | Basson monotus, leveys ja korrelaatio. |
-| Huippujen hallinta | Katto | Kto8 | Ennakollinen näytehuippujen rajoitin. |
+| Huippujen hallinta | Katto | Kto8 | 3 ms ennakko, näytehuiput tai True peak 4x ja 8x. |
 | Studion väri | Vari | Var9 | Väri sisältää nauhan, putken, muuntajan ja konsolin sekä erillisen Exciter-tilan. |
 | Pedaalit | Saro | Sar9 | Särön 11 mallia. Fokus ja Kaista rajaavat säröön menevää taajuusaluetta. |
 | Aaltomuoto | Muotoilija | Muo9 | Käyrän muokkaus ja aaltojen taitto. |
@@ -60,7 +67,7 @@ Isku, Spektriprässi, Vaakataso ja Punnuksen Pika käyttävät samaa stereoilmai
 
 AutoGainTest tarkistaa 44,1, 48 ja 96 kHz:n taajuuksilla korjausrajat, hiljaisuuden, kytkimen, stereolinkityksen, kuivasekoituksen, manuaalisen ulostulotason ja kuuntelutilat. Iskun kokeessa käytetään puolen sekunnin välein toistuvaa vaimenevaa iskua. Spektriprässin testi tarkistaa viiveen sekä tilanteen, jossa suodatus ylittää sallitun korjauksen. MixTest ja PuristinTest kattavat lisäksi rajoittimen ja kompressorimallit.
 
-Windows-koonti lataa Mix-ryhmän kuusi valmista VST3-pakettia JUCE-isäntään (MixHostTest), käsittelee stereoääntä normaalisti ja ohituksella sekä tarkistaa Auto Gain -kytkinten tallentumisen ja palautumisen.
+Windows-koonti lataa Mix-ryhmän seitsemän valmista VST3-pakettia JUCE-isäntään (MixHostTest), käsittelee stereoääntä normaalisti ja ohituksella sekä tarkistaa Auto Gain -kytkinten tallentumisen ja palautumisen.
 
 ## Mihin uusi algoritmi kuuluu?
 
@@ -80,4 +87,4 @@ cmake --build dsp --config Release
 ctest --test-dir dsp -C Release --output-on-failure
 ~~~
 
-Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 22 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.
+Kokeile lisäksi DAW:ssa mono- ja stereotuloa, sivuketjua, MIDIä, taukoa ja uudelleenkäynnistystä, automaatiota, projektin avaamista, XML-tallennusta sekä viivekompensointia. Varmista, että Effects-Windows sisältää 29 VST3-kansiota ja Newstuff-Windows vain soittimia. Kehityshaaran koonti ei tee julkaisua.

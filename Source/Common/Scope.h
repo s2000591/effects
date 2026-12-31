@@ -24,13 +24,13 @@ struct History {
 };
 struct Plot:Component,private Timer {
     History& source;
-    TextButton pause{"Pysäytä"},zoom{"1 s"};
+    TextButton pause{String::fromUTF8("Pysäytä")},zoom{"1 s"};
     std::array<unsigned,400> data{};
     int mouse=-1;
     float threshold=10;
     explicit Plot(History& h):source(h){
         for(auto* b:{&pause,&zoom}){addAndMakeVisible(b);b->setClickingTogglesState(true);}
-        pause.onClick=[this]{pause.setButtonText(pause.getToggleState()?"Jatka":"Pysäytä");};
+        pause.onClick=[this]{pause.setButtonText(pause.getToggleState()?"Jatka":String::fromUTF8("Pysäytä"));};
         zoom.onClick=[this]{zoom.setButtonText(zoom.getToggleState()?"4 s":"1 s");};
         startTimerHz(30);
     }

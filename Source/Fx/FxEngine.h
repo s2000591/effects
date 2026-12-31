@@ -68,7 +68,7 @@ public:
     void noteOff (int n) { for (auto& a : algos) a->noteOff (n); }
 
     // käsittelee n näytettä paikallaan. ppq0 < 0 = isäntä ei soita. sc = sivuketju (voi olla nullptr)
-    void process (float* L, float* R, int n, double bpm, double ppq0 = -1.0, const float* scL = nullptr, const float* scR = nullptr)
+    void process (float* L, float* R, int n, double bpm, double ppq0 = -1.0, const float* scL = nullptr, const float* scR = nullptr, bool bypass = false)
     {
         if (! prepared || algos.empty()) return;
         Ctx ctx;
@@ -123,8 +123,8 @@ public:
             wl = m + s; wr = m - s;
             // vaihdon aikana märkä häivytetään ja kuiva soi
             const float w = mixG * fade;
-            L[i] = outG * ((1.0f - w) * ddl + w * wl);
-            R[i] = outG * ((1.0f - w) * ddr + w * wr);
+            L[i] = bypass ? ddl : outG * ((1.0f - w) * ddl + w * wl);
+            R[i] = bypass ? ddr : outG * ((1.0f - w) * ddr + w * wr);
         }
     }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "EffectTrace.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "FxEngine.h"
 #include "SafetyChain.h"
@@ -7,6 +8,7 @@ namespace fxp
 {
 struct PluginInfo
 {
+    enum class Editor { standard, rain };
     juce::String name;           // "Kaiku" / "Viive"
     std::vector<AlgoDef> defs;
     bool predelay = false;       // Esiviive-nuppi (kaiut)
@@ -17,6 +19,7 @@ struct PluginInfo
     bool macroOnDefault = false; // makro päällä oletuksena
     float mixDefault = 0.3f;
     juce::uint32 accent = 0xff4fa3d9;
+    Editor editor = Editor::standard;
 };
 
 // parametrin id algoritmin parametrille
@@ -26,6 +29,7 @@ juce::String formatValue (const PSpec& p, float v);
 class FxProcessor : public juce::AudioProcessor
 {
 public:
+    kfx::EffectTrace trace;
     explicit FxProcessor (PluginInfo info);
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -53,7 +57,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     const PluginInfo& getInfo() const { return info; }
-    int currentAlgo() const { return (int) apvts.getRawParameterValue ("algo")->load(); }
+    int currentAlgo() const { return pAlgo ? (int) pAlgo->load() : 0; }
     void resetAlgoToDefaults (int algo);
 
     // --- makro (vain kun info.macro) ---
@@ -66,7 +70,9 @@ public:
     bool macroActive() const { return info.macro && raw ("macroOn") > 0.5f; }
     float macroValue() const { return info.macro ? raw ("macro") : 0.0f; }
 
+    std::atomic<float> displayBpm { 120.f };
     PluginInfo info;
+    juce::UndoManager history;
     juce::AudioProcessorValueTreeState apvts;
 
 private:

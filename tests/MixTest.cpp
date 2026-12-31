@@ -1,3 +1,4 @@
+#include "../Source/Mix/Quick.h"
 #include "../Source/Mix/Bus.h"
 #include <iostream>
 #include <cstdlib>
@@ -38,6 +39,23 @@ int main(){
             check(std::abs(l)<=amp(-2)&&r==-l);
             if(i<e.delay)check(l==0);
             if(i==e.delay)check(std::abs(l-amp(-2))<.0001f);
+        }
+        e.prepare(rate);e.configure(v,0);
+        Quick q;q.prepare(rate);q.configure(.9f,.6f,.2f,1,1);
+        for(int i=0;i<rate;++i){
+            float a=.01f,b=.01f,x=a,y=b;
+            e.process(a,b,0,false,false,true,1,1);
+            q.process(x,y,false,false,true,1,1);
+            if(i>rate*.9)check(std::abs(a)<.009f&&std::abs(x)<.009f);
+        }
+        for(int mode:{1,2}){
+            e.prepare(rate);e.configure({4,-1,110},2);e.tpMode=mode;
+            kfx::inspect::TruePeak verify;verify.prepare();
+            for(int i=0;i<rate;++i){
+                float x=.70710678f*((i%4)<2?1.f:-1.f),y=x;
+                e.process(x,y,2,false,false);
+                check(verify.tick({x,y},8)<amp(-1)+1e-4);
+            }
         }
         std::cout<<"Mix DSP OK "<<rate<<std::endl;
     }

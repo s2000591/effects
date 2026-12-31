@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <vector>
 
 namespace spectrum {
 using Curve=std::array<float,64>;
@@ -13,15 +14,15 @@ struct Params {
     Curve target{};
 };
 struct Engine {
-    static constexpr int N=2048,H=N/4;
+    int N=2048,H=N/4;
     using Pair=std::complex<float>;
-    using Frame=std::array<float,N>;
-    using Bins=std::array<Pair,N>;
+    using Frame=std::vector<float>;
+    using Bins=std::vector<Pair>;
     Frame window{},input[2]{},acc[2]{};
     Bins bins[2]{};
-    std::array<Pair,N/2> rot{};
-    std::array<int,N> rev{};
-    std::array<int,N/2+1> band{};
+    Bins rot;
+    std::vector<int> rev,band;
+    Frame fraction;
     Curve count{},average{},gain{},level{},reference{},mastered{};
     mixdsp::AutoGain compensation;
     int pos=0,frames=0;
@@ -30,8 +31,13 @@ struct Engine {
     void prepare(double sr){
         compensation.prepare(sr);
         rate=float(sr);pos=0;gain={};resetLearn();
-        for(auto& x:input)x.fill(0);
-        for(auto& x:acc)x.fill(0);
+        // Preserve the window duration across sample-rate families.
+        N=sr>=140000?8192:sr>=70000?4096:2048;
+        H=N/4;
+        window.resize(N);rev.resize(N);rot.resize(N/2);band.resize(N/2+1);fraction.resize(N/2+1);
+        for(auto& x:input)x.assign(N,0);
+        for(auto& x:acc)x.assign(N,0);
+        for(auto& x:bins)x.resize(N);
         count.fill(0);
         for(int i=0;i<N;i++){
             int j=i,r=0;
@@ -42,8 +48,13 @@ struct Engine {
             if(i<N/2)rot[i]=Pair(float(std::cos(phase)),float(-std::sin(phase)));
             if(i<=N/2){
                 // Linear spacing near DC, progressively wider high bands.
-                band[i]=std::min(63,int(64*std::log1p(i/16.)/std::log1p((N/2+1)/16.)));
-                count[band[i]]++;
+                const double hz=i*sr/N;
+                // Split each bin between adjacent centres. Avoid a one-bin jump in
+                // the learned curve when the host changes sample rate.
+                const double centre=std::clamp(64*std::log1p(hz/375.)/std::log1p(22050./375.)-.5,0.,63.);
+                int b=band[i]=std::min(62,int(centre));
+                float f=fraction[i]=float(centre-b);
+                count[b]+=1-f;count[b+1]+=f;
             }
         }
         slew=1-std::exp(-150.f/rate);trim=blend=1;
@@ -63,7 +74,12 @@ struct Engine {
         for(int c=0;c<2;c++){
             for(int i=0;i<N;i++)bins[c][i]=window[i]*input[c][(pos+i)%N];
             fft(bins[c],false);
-            for(int k=0;k<=N/2;k++)power[band[k]]+=std::norm(bins[c][k])/(N*float(N));
+            for(int k=0;k<=N/2;k++){
+                float value=std::norm(bins[c][k])/(N*float(N));
+                int b=band[k];
+                power[b]+=value*(1-fraction[k]);
+                power[b+1]+=value*fraction[k];
+            }
         }
         for(auto x:power)total+=x;
         bool active=total>1.e-8f;
@@ -106,14 +122,17 @@ struct Engine {
             if(stride==2){gain[i+1]=gain[i];linear[i+1]=linear[i];}
         }
         for(int c=0;c<2;c++){
-            for(int k=0;k<N;k++)bins[c][k]*=linear[band[std::min(k,N-k)]];
+            for(int k=0;k<N;k++){
+                int j=std::min(k,N-k),b=band[j];
+                bins[c][k]*=linear[b]+fraction[j]*(linear[b+1]-linear[b]);
+            }
             fft(bins[c],true);
             // Four Hann overlaps have a constant squared sum of 1.5.
             for(int i=0;i<N;i++)acc[c][(pos+i)%N]+=bins[c][i].real()*window[i]/(1.5f*N);
         }
     }
     float slew=0;
-    void process(float& left,float& right,const Params& p){
+    void process(float& left,float& right,const Params& p,bool bypass=false){
         float x[2]={left,right},y[2];
         blend+=slew*(p.mix-blend);trim+=slew*(p.output-trim);
         // The circular input buffer holds the dry sample exactly N samples ago.
@@ -121,7 +140,7 @@ struct Engine {
                                                 acc[0][pos],acc[1][pos],p.match);
         for(int c=0;c<2;c++){
             float dry=input[c][pos];
-            y[c]=(dry+blend*(acc[c][pos]*factor-dry))*trim;
+            y[c]=bypass?dry:(dry+blend*(acc[c][pos]*factor-dry))*trim;
             input[c][pos]=std::isfinite(x[c])?x[c]:0;acc[c][pos]=0;
         }
         pos=(pos+1)%N;

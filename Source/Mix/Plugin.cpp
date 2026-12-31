@@ -1,3 +1,4 @@
+#include "Detail.h"
 #include "../Common/Scope.h"
 #include "Bus.h"
 #if MIX_KIND == 0
@@ -29,18 +30,20 @@ static State::ParameterLayout makeParams(){
     for(auto& d:defs){
         NormalisableRange<float> range(d.lo,d.hi,d.hi==2?1.f:String(d.id)=="attack"?.01f:.1f);
         if(String(d.id)=="attack"||String(d.id)=="release")range.setSkewForCentre(d.value);
-        p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,range,d.value));
+        p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},String::fromUTF8(d.label),range,d.value));
     }
     if(kind!=2)p.add(std::make_unique<AudioParameterBool>(ParameterID{"auto",1},"Auto Gain",kind==0));
     if(kind==0){
         StringArray names;
-        for(auto& profile:profiles)names.add(profile.name);
+        for(auto& profile:profiles)names.add(String::fromUTF8(profile.name));
         p.add(std::make_unique<AudioParameterChoice>(ParameterID{"style",1},"Malli",names,0));
     }
     if(kind==0){
         p.add(std::make_unique<AudioParameterBool>(ParameterID{"easy",1},"Pika",false));
-        for(auto& d:quick)p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,NormalisableRange<float>(0,100,.1f),d.value));
+        for(auto& d:quick)p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},String::fromUTF8(d.label),NormalisableRange<float>(0,100,.1f),d.value));
     }
+    if(kind==0)p.add(std::make_unique<AudioParameterBool>(ParameterID{"sc",1},"Ulkoinen sivuketju",false));
+    if(kind==2)p.add(std::make_unique<AudioParameterChoice>(ParameterID{"peakMode",1},"Mittaus",StringArray{String::fromUTF8("Näytehuippu"),"True peak 4x","True peak 8x"},0));
     return p;
 }
 struct Processor final:AudioProcessor {
@@ -68,20 +71,27 @@ struct Processor final:AudioProcessor {
     bool wasQuick=false;
 #endif
     scope::History plot;
+    kfx::EffectTrace trace;
     std::atomic<float> meter{0},comp{0},peak{-120};
     std::atomic<bool> delta{false};
+    std::atomic<float>* option=nullptr;
     Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
+#if MIX_KIND == 0
+                                              .withInput("Sidechain",AudioChannelSet::stereo(),false)
+#endif
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
         for(int i=0;i<num;i++)raw[i]=state.getRawParameterValue(defs[i].id);
         if(kind==0){
             simple=state.getRawParameterValue("easy");
             for(int i=0;i<3;i++)params[i]=state.getRawParameterValue(quick[i].id);
         }
+        if(kind!=1)option=state.getRawParameterValue(kind==0?"sc":"peakMode");
         if(kind==0)selected=state.getRawParameterValue("style");
         if(kind!=2)automatic=state.getRawParameterValue("auto");
     }
     const String getName()const override{return JucePlugin_Name;}
     bool isBusesLayoutSupported(const BusesLayout& b)const override{
+        if(kind==0&&(b.inputBuses.size()!=2||(!b.inputBuses[1].isDisabled()&&b.inputBuses[1]!=AudioChannelSet::mono()&&b.inputBuses[1]!=AudioChannelSet::stereo())))return false;
         auto set=b.getMainOutputChannelSet();
         return set==b.getMainInputChannelSet()&&(set==AudioChannelSet::stereo()||(kind!=1&&set==AudioChannelSet::mono()));
     }
@@ -91,17 +101,32 @@ struct Processor final:AudioProcessor {
         wasQuick=false;
 #endif
         engine.prepare(rate);plot.prepare(rate);
+#if MIX_KIND == 2
+        dry.assign(engine.delay,{});
+#endif
         if(kind==2)setLatencySamples(engine.delay);
     }
+#if MIX_KIND == 2
+    std::vector<kfx::inspect::Stereo> dry;
+#endif
     void releaseResources()override{}
-    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{
+    void processBlock(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,false);}
+#if MIX_KIND == 2
+    using AudioProcessor::processBlockBypassed;
+    void processBlockBypassed(AudioBuffer<float>& buffer,MidiBuffer&)override{render(buffer,true);}
+#endif
+    void render(AudioBuffer<float>& buffer,bool bypass){
         ScopedNoDenormals guard;
         Values v{};
         for(int i=0;i<num;i++)v[i]=raw[i]->load();
         engine.configure(v,kind,style());
         bool autoGain=automatic&&automatic->load()>.5f,diff=delta.load();
         auto* l=buffer.getWritePointer(0);
-        auto* r=buffer.getNumChannels()>1?buffer.getWritePointer(1):l;
+        auto* r=getMainBusNumInputChannels()>1?buffer.getWritePointer(1):l;
+        if(kind==2)engine.tpMode=(int)option->load();
+        int side=kind==0&&option->load()>.5f?getChannelCountOfBus(true,1):0;
+        auto* sl=side?buffer.getReadPointer(getMainBusNumInputChannels()):nullptr;
+        auto* srgt=side==2?buffer.getReadPointer(getMainBusNumInputChannels()+1):sl;
 #if MIX_KIND == 0
         const bool fast=easy();
         if(fast){
@@ -111,25 +136,37 @@ struct Processor final:AudioProcessor {
         }
         wasQuick=fast;
 #endif
+        trace.begin(l,r,buffer.getNumSamples(),sl);
         float maximum=0;
         for(int i=0;i<buffer.getNumSamples();i++){
             float a=l[i],b=r[i];
+#if MIX_KIND == 2
+            // The limiter delay holds post-trim audio. Keep raw input on the same clock.
+            const auto delayed=dry[engine.pos];
+            dry[engine.pos]={a,b};
+#else
+            (void)bypass;
+#endif
             float input=kind==2?std::max(std::abs(engine.buffer[0][engine.pos]),std::abs(engine.buffer[1][engine.pos])):
                       std::max(std::abs(a),std::abs(b));
 #if MIX_KIND == 0
             if(fast){
-                quickMode.process(a,b,autoGain,diff);
+                quickMode.process(a,b,autoGain,diff,side!=0,side?sl[i]:0.f,side?srgt[i]:0.f);
             }else
 #endif
-            engine.process(a,b,kind,autoGain,diff);
+            engine.process(a,b,kind,autoGain,diff,side!=0,side?sl[i]:0.f,side?srgt[i]:0.f);
             float reduction=engine.gr;
 #if MIX_KIND == 0
             if(fast)reduction=quickMode.gainReductionDb();
+#endif
+#if MIX_KIND == 2
+            if(bypass){a=delayed.l;b=delayed.r;}
 #endif
             l[i]=a;r[i]=b;
             maximum=std::max(maximum,input);
             plot.push(input,std::max(std::abs(a),std::abs(b)),reduction);
         }
+        trace.end(l,r);
         meter=kind==1?engine.correlation:engine.gr;comp=engine.makeup;
 #if MIX_KIND == 0
         if(fast){meter=quickMode.gainReductionDb();comp=quickMode.correctionDb();}
@@ -159,6 +196,7 @@ struct Processor final:AudioProcessor {
 struct Editor final:AudioProcessorEditor,private Timer {
     Processor& p;
     scope::Plot graph;
+    Detail detail;
     ToggleButton autoButton{"Auto Gain"},diff{"Kuuntele erotus"};
     ToggleButton easy{"Pika"};
     std::unique_ptr<State::ButtonAttachment> simple;
@@ -167,10 +205,26 @@ struct Editor final:AudioProcessorEditor,private Timer {
     Slider knobs[num];
     std::unique_ptr<State::SliderAttachment> sliders[num];
     std::unique_ptr<State::ButtonAttachment> agc;
-    ComboBox styleMenu;
+    ComboBox styleMenu,peakMenu;
+    ToggleButton sc{"Ext SC"};
+    std::unique_ptr<State::ButtonAttachment> scAtt;
+    std::unique_ptr<State::ComboBoxAttachment> peakAtt;
     int pitch=0;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor),graph(processor.plot){
-        setSize(kind==0?836:650,kind==2?426:474);
+        int extra=kind==0?136:kind==1?168:83;
+        setSize(kind==0?836:650,474+extra);
+        addAndMakeVisible(detail);detail.setBounds(14,470,getWidth()-28,extra-9);
+        p.trace.drain([](auto){});
+        p.trace.enabled=true;
+        if(kind==0){
+            addAndMakeVisible(sc);sc.setBounds(740,425,90,34);
+            scAtt=std::make_unique<State::ButtonAttachment>(p.state,"sc",sc);
+        }
+        if(kind==2){
+            peakMenu.addItemList(StringArray{String::fromUTF8("Näytehuippu"),"True peak 4x","True peak 8x"},1);
+            addAndMakeVisible(peakMenu);peakMenu.setBounds(14,425,205,34);
+            peakAtt=std::make_unique<State::ComboBoxAttachment>(p.state,"peakMode",peakMenu);
+        }
         addAndMakeVisible(graph);graph.setBounds(14,59,kind==0?598:622,209);
         if(kind==0){
             addAndMakeVisible(easy);easy.setBounds(14,425,95,34);
@@ -183,7 +237,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
                 macroAtt[i]=std::make_unique<State::SliderAttachment>(p.state,quick[i].id,m);
             }
             int index=0;
-            for(auto& m:profiles)styleMenu.addItem(m.name,++index);
+            for(auto& m:profiles)styleMenu.addItem(String::fromUTF8(m.name),++index);
             addAndMakeVisible(styleMenu);styleMenu.setBounds(108,426,178,34);
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
             styleMenu.onChange=[this]{p.selectStyle(styleMenu.getSelectedItemIndex());};
@@ -211,7 +265,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
         }
         timerCallback();startTimerHz(30);
     }
-    ~Editor()override{p.delta=false;}
+    ~Editor()override{p.trace.enabled=false;p.delta=false;}
     void timerCallback()override{
         if(kind==0&&styleMenu.getSelectedItemIndex()!=p.style()&&!styleMenu.isPopupActive())
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
@@ -221,6 +275,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
             styleMenu.setVisible(!p.easy());
         }
         if(kind==1)autoButton.setEnabled(p.raw[2]->load()==0);
+        detail.update(p.trace,p.getSampleRate(),p.meter.load());
         graph.threshold=p.easy()?10.f:kind==0?p.raw[0]->load():kind==2?p.raw[1]->load():10.f;repaint();
     }
     void paint(Graphics& g)override{
@@ -230,20 +285,20 @@ struct Editor final:AudioProcessorEditor,private Timer {
         if(kind==0){
             g.drawText("AG "+String(p.comp.load(),1)+" dB",697,12,116,34,Justification::centredRight);
             if(p.easy()){
-                g.drawText("Määrä säätää kynnystä ja suhdetta. Luonne siirtää VCA:sta optoon.",115,425,700,36,Justification::centredLeft);
-                for(int i=0;i<3;i++)g.drawText(quick[i].label,10+204*i,278,204,24,Justification::centred);
+                g.drawText(String::fromUTF8("Määrä säätää kynnystä ja suhdetta. Luonne siirtää VCA:sta optoon."),115,425,618,36,Justification::centredLeft);
+                for(int i=0;i<3;i++)g.drawText(String::fromUTF8(quick[i].label),10+204*i,278,204,24,Justification::centred);
                 g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
-                for(int i=6;i<8;i++)g.drawText(defs[i].label,10+pitch*i,278,pitch,24,Justification::centred);
-                g.drawText("VCA   →   Opto",622,60,200,40,Justification::centred);
+                for(int i=6;i<8;i++)g.drawText(String::fromUTF8(defs[i].label),10+pitch*i,278,pitch,24,Justification::centred);
+                g.drawText(String::fromUTF8("VCA   →   Opto"),622,60,200,40,Justification::centred);
                 g.setColour(Colour(0xff73e6c6));
                 g.fillRect(636,115,int(p.params[2]->load()*1.7f),8);
                 return;
             }
-            g.drawText(profiles[p.style()].hint,296,425,528,36,Justification::centredLeft);
+            g.drawText(String::fromUTF8(profiles[p.style()].hint),296,425,437,36,Justification::centredLeft);
             g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
             g.setColour(Colour(0xff10191e));g.fillRect(622,59,200,209);
             Values v{};for(int i=0;i<num;i++)v[i]=p.raw[i]->load();
-            g.setColour(Colour(0xffadbcbc));g.drawText("Tulo → lähtö   /   −60 … 0 dB",625,60,194,26,Justification::centred);
+            g.setColour(Colour(0xffadbcbc));g.drawText(String::fromUTF8("Tulo → lähtö   /   −60 … 0 dB"),625,60,194,26,Justification::centred);
             g.setColour(Colour(0xff354849));
             for(int i=0;i<=5;i++){g.drawHorizontalLine(250-32*i,642,802);g.drawVerticalLine(642+32*i,90,250);}
             g.drawLine(642,250,802,90);
@@ -265,9 +320,9 @@ struct Editor final:AudioProcessorEditor,private Timer {
             g.setColour(Colour(0xff9d5448));g.fillRect(366,23,125,10);
             g.setColour(Colour(0xff468a77));g.fillRect(491,23,125,10);
             g.setColour(Colours::white);g.fillRect(489+int(corr*125),18,4,20);
-        }else g.drawText("Ennakko 3 ms    /    Näytehuiput    /    Vaimennus "+String(p.meter.load(),1)+" dB",170,11,460,35,Justification::centredRight);
+        }else g.drawText("Ennakko 3 ms    /    Vaimennus "+String(p.meter.load(),1)+" dB",170,11,460,35,Justification::centredRight);
         g.setColour(Colour(0xffc7dad1));
-        for(int i=0;i<num;i++)g.drawText(defs[i].label,10+pitch*i,278,pitch,24,Justification::centred);
+        for(int i=0;i<num;i++)g.drawText(String::fromUTF8(defs[i].label),10+pitch*i,278,pitch,24,Justification::centred);
     }
 };
 AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}

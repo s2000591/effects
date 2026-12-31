@@ -7,9 +7,9 @@ using namespace juce;
 using State=AudioProcessorValueTreeState;
 const char* ids[]={"amount","punch","link","mix","output","low","body","hit","air"};
 const char* captions[]={"Puristus","Napakkuus","Liima","Mix","Ulos","Pohja","Runko","Isku","Ilma"};
-const StringArray modes{"Pehmeä","Napakka","Tehdas","Murska"};
-const StringArray circuits{"Alkuperäinen","Opto","Diodisilta","FET","VCA","Vari-Mu"};
-const StringArray traits{"Mallin oma vaste","Hidas, muistaa pitkät iskut","Napakka ja kyllästyvä","Nopea, leikkaa iskujen kärkiä","Tasainen palautuminen","Puristus kasvaa tason mukana"};
+const StringArray modes{String::fromUTF8("Pehmeä"),"Napakka","Tehdas","Murska"};
+const StringArray circuits{String::fromUTF8("Alkuperäinen"),"Opto","Diodisilta","FET","VCA","Vari-Mu"};
+const StringArray traits{"Mallin oma vaste",String::fromUTF8("Hidas, muistaa pitkät iskut"),String::fromUTF8("Napakka ja kyllästyvä"),String::fromUTF8("Nopea, leikkaa iskujen kärkiä"),"Tasainen palautuminen","Puristus kasvaa tason mukana"};
 static State::ParameterLayout layout(){
     State::ParameterLayout p;
     p.add(std::make_unique<AudioParameterChoice>(ParameterID{"model",1},"Malli",modes,1));
@@ -31,6 +31,7 @@ struct Processor final:AudioProcessor {
     Engine engine;
     scope::History plot;
     std::atomic<int> command{0},progress{-1};
+    std::atomic<int> solo{-1};
     std::atomic<float> meters[4]{},comp{0},suggested[8]{},peak{0};
     Processor():AudioProcessor(BusesProperties().withInput("In",AudioChannelSet::stereo(),true)
                                               .withOutput("Out",AudioChannelSet::stereo(),true)){
@@ -50,7 +51,7 @@ struct Processor final:AudioProcessor {
         int action=command.exchange(0);
         if(action==1){engine.start();progress=0;}
         if(action==2){engine.listening=false;progress=-1;}
-        Settings s;s.circuit=int(circuit->load());
+        Settings s;s.solo=solo.load();s.circuit=int(circuit->load());
         std::array<float,6> high{};
         s.model=int(model->load());s.match=match->load()>.5f;
         s.amount=raw[0]->load()*.01f;s.punch=raw[1]->load()*.01f;
@@ -114,22 +115,32 @@ struct Editor final:AudioProcessorEditor,private Timer {
     ComboBox model,circuit;
     scope::Plot scopeView{p.plot};
     std::unique_ptr<State::ComboBoxAttachment> circuitSelector;
-    float traces[6][96]{};
+    float traces[6][96]{},bands[4][96]{};
+    TextButton solos[4];
+    ~Editor()override{p.solo=-1;}
     int cursor=0;
     ToggleButton match{"Auto Gain"};
-    TextButton toggle{"Vertaa piirejä"};
-    TextButton learn{"Kuuntele"},apply{"Ota käyttöön"};
+    TextButton toggle{String::fromUTF8("Vertaa piirejä")};
+    TextButton learn{"Kuuntele"},apply{String::fromUTF8("Ota käyttöön")};
     Slider knobs[9];
     std::unique_ptr<State::SliderAttachment> sliders[9];
     std::unique_ptr<State::ComboBoxAttachment> selector;
     std::unique_ptr<State::ButtonAttachment> agc;
     Editor(Processor& processor):AudioProcessorEditor(processor),p(processor){
         setSize(650,604);
+        for(int i=0;i<4;i++){
+            auto& b=solos[i];addAndMakeVisible(b);b.setBounds(24+155*i,111,132,21);
+            b.setButtonText(String::fromUTF8("Pidä pohjassa  /  solo"));
+            b.onStateChange=[this,i]{
+                if(solos[i].isDown())p.solo=i;
+                else if(p.solo==i)p.solo=-1;
+            };
+        }
         addAndMakeVisible(scopeView);scopeView.setBounds(14,425,622,166);
         addAndMakeVisible(toggle);toggle.setBounds(490,387,146,30);
         toggle.onClick=[this]{
             scopeView.setVisible(!scopeView.isVisible());
-            toggle.setButtonText(scopeView.isVisible()?"Vertaa piirejä":"Näytä signaali");
+            toggle.setButtonText(scopeView.isVisible()?String::fromUTF8("Vertaa piirejä"):String::fromUTF8("Näytä signaali"));
             setSize(650,scopeView.isVisible()?604:624);repaint();
         };
         addAndMakeVisible(circuit);circuit.addItemList(circuits,1);circuit.setBounds(14,387,163,30);
@@ -156,9 +167,10 @@ struct Editor final:AudioProcessorEditor,private Timer {
     }
     void timerCallback()override{
         for(int c=0;c<6;c++)traces[c][cursor]=p.comparison[c].load();
+        for(int i=0;i<4;i++)bands[i][cursor]=p.meters[i].load();
         cursor=(cursor+1)%96;
         auto n=p.progress.load();
-        learn.setButtonText(n>=0&&n<800?"Keskeytä":"Kuuntele");
+        learn.setButtonText(n>=0&&n<800?String::fromUTF8("Keskeytä"):"Kuuntele");
         apply.setEnabled(n==800);repaint();
     }
     void paint(Graphics& g)override{
@@ -174,11 +186,11 @@ struct Editor final:AudioProcessorEditor,private Timer {
             float gr=p.meters[i].load();
             g.setColour(Colour(0xffc7dad1));
             g.drawText(String(captions[i+5])+"   "+String(-gr,1)+" dB",x,69,132,22,Justification::centred);
-            g.setColour(Colour(0xff32403d));g.fillRect(x,99,132,10);
-            g.setColour(gr>=0?Colour(0xffe6af6b):Colour(0xff91d8bf));
-            g.fillRect(x,99,std::min(132,int(std::abs(gr)*11)),10);
-            g.setFont(12.f);g.setColour(Colour(0xff9aaea8));
-            g.drawText("Kynnys",x,113,132,16,Justification::centred);g.setFont(15.f);
+            for(int j=0;j<96;j++){
+                float value=bands[i][(cursor+j)%96];
+                g.setColour(Colour(value>=0?0xffe6af6b:0xff91d8bf));
+                g.fillRect(x+1.37f*j,91.f,1.4f,std::min(17.f,std::abs(value)*1.42f));
+            }
         }
         g.setColour(Colour(0xffeee6ce));
         for(int i=0;i<5;i++)g.drawText(captions[i],14+i*125,189,122,22,Justification::centred);
@@ -201,8 +213,8 @@ struct Editor final:AudioProcessorEditor,private Timer {
         }
         g.setFont(15.f);g.setColour(Colour(0xffeee6ce));
         int n=p.progress.load();
-        String info="Soita rumpulenkkiä ja paina Kuuntele.";
-        if(n>=0&&n<800)info="Kuuntelu   "+String(n*.01,1)+" / 8 s    •    tauot ohitetaan";
+        String info=String::fromUTF8("Soita rumpulenkkiä ja paina Kuuntele.");
+        if(n>=0&&n<800)info="Kuuntelu   "+String(n*.01,1)+String::fromUTF8(" / 8 s    •    tauot ohitetaan");
         if(n==800)info=modes[int(p.suggested[0].load())]+"   /   Puristus "+String(roundToInt(p.suggested[1].load()))+" %   /   Napakkuus "+String(roundToInt(p.suggested[2].load()))+" %";
         g.drawText(info,126,337,369,34,Justification::centred);
     }

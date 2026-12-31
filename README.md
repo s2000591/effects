@@ -1,4 +1,6 @@
-# Effects 0.10.0 · 22 VST3-efektiä
+# Effects 0.10.0 · 29 VST3-efektiä
+
+[Riivinraudan ja muiden miksaustyökalujen käyttö](docs/Miksaus.md) · [Työjono](docs/Tyojono-miksaus.md)
 
 **[Teemat, skaalaus ja editorien testaus](docs/Editorit.md)**
 **[Kokoelma, käyttöohjeet ja kehitysohjeet](docs/Efektijako.md)**
@@ -7,12 +9,31 @@
 |---|---|
 | Kaiut ja viiveet | Kaiku (20), Viive (12), Sadekone |
 | Resonanssit ja rakeet | Takaisku (9), Hiukkanen |
-| Miksaus | Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
+| Mittaus ja viimeistely | Riivinrauta, Mastermittari, Peitto, Väistö, Leikkuri, Vertailu |
+| Miksaus | Vaihemittari, Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
 | Väri ja särö | Väri, Särö, Muotoilija |
 | Liike ja suodatus | Keinu, Liike, Avaruus, Suodin, Tulivuori |
 | Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
 
 Syntikoiden neljän nupin Efektiketju on [kirjastossa](https://github.com/s2000591/kirjasto). Itsenäiset efektit käyttävät DSP-luokkia suoraan. Newstuff on soitinkokoelma.
+
+## Häiriö
+
+Siirtolinja, Modeemi ja PLL:n oskillaattori seuraavat tulon voimakkuutta. Sama koskee
+Vastaanottimen kohinaa tai omaa ääntä tuottavia malleja. Kellot jatkavat käyntiään
+tauoilla, mutta tyhjästä tulosta ei kuulu kantoääntä. EME:n viivästetyt kaiut saavat
+soida loppuun. Siirtolinja seuraa vasenta ja oikeaa kanavaa erikseen. Modeemi käyttää
+koodattavaa monosummaa.
+
+StudioTest tarkistaa kaikki seitsemän algoritmia hiljaisella tulolla ja säädinten
+vaihtuessa 44,1, 48 ja 96 kHz:llä. Se tarkistaa myös hiljaisen signaalin,
+Siirtolinjan sammumisen ja EME:n ensimmäisen kaiun.
+
+## Vaihemittari
+
+Lisää **Vaihemittari bassoraidalle** ja ohjaa bassorumpu Kick-sivuketjuun. A on alkuperäinen basso. B on kokeilu, jossa voit siirtää bassoa ±12 ms, kääntää polariteetin ja kiertää vaihetta taajuuden mukaan. Kartan A- ja B-rivit vertaavat samaa soittoa 2–16 tahdin ajalta. Valitse isku napsauttamalla. **Erotus B − A** soittaa vain muutoksen.
+
+[Kuuntelutavat, kartta ja rajoitukset](docs/Vaihemittari.md)
 
 ## 0.9.1 – Auto Gain
 
@@ -146,7 +167,11 @@ tarkassa tilassa 64. Näyttö käyttää aina 64 mittauspistettä.
 Tasoitus hillitsee tavoitteen ylityksiä, Naapurit pehmentää vierekkäisten alueiden eroja,
 Resonanssit hillitsee paikallisia huippuja ja Hännät nostaa tavoitteen alittavia yksityiskohtia.
 Kokeile Liioittelua pienellä Tasoituksella ja Resonanssit nollassa. Jätä ulostuloon tilaa.
-Viive 2048 näytettä (42,7 ms / 48 kHz) ilmoitetaan isännälle.
+Kaistat määräytyvät hertseinä. FFT-pisteiden teho jaetaan viereisille kaistoille.
+Isännälle ilmoitettu viive on 2048 näytettä taajuuksilla 44,1 ja 48 kHz,
+4096 taajuuksilla 88,2 ja 96 kHz sekä 8192 taajuuksilla 176,4 ja 192 kHz.
+Tämä vastaa noin 43–46 ms. Opeta vanhojen asetusten jäädytetty vertailukäyrä
+uudelleen, koska kaistojen rajat ovat muuttuneet.
 
 ### Vaakataso ja Katto
 
@@ -154,9 +179,7 @@ Vaakataso näyttää stereokorrelaation. Vasemmalle punaiselle painuva mittari v
 monossa häviävistä äänistä. Tarkista Mono- ja Sivut-asennoilla ja palauta Stereo ennen vientiä.
 Mono alle vaimentaa sivusignaalia loivasti valitun jakotaajuuden alapuolella. Nolla ohittaa suodatuksen.
 
-Katto on stereoihin linkitetty näytehuippurajoitin 3 ms ennakolla. Kokeile kattoa −1 dBFS.
-Tulokäyrä on sisäänmenovahvistuksen jälkeen. Rajoitin ei mittaa näytteiden välisiä
-true peak -huippuja eikä korvaa LUFS-mittausta.
+Katto linkittää stereokanavat ja ennakoi noin 3 ms. Oletus on näytehuippu. Valitse True peak 4x tai 8x näytteiden välisten huippujen arviointiin. Tulokäyrä näyttää signaalin sisäänmenovahvistuksen jälkeen. Mittaa äänekkyys erikseen Mastermittarilla.
 
 ## Puristimen perustoiminnot
 
@@ -328,7 +351,7 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 22 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 29 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 
@@ -373,3 +396,17 @@ Mitattu suoritinkuorma (48 kHz, oletusarvot, sis. moottorin): suurin osa 0,5–2
 ### 0.1.0 (1.12.2026)
 
 - Ensimmäinen versio: Kaiku (13 algoritmia) ja Viive (12 algoritmia). Uudet algoritmit tähän versioon: Sali, Levy, Huone, Jousi, Musta aukko, Perusviive, Diffuusioviive, Aikakone ja Ilmakehä.
+
+## Laadunvarmistus
+
+Jokainen Windows-koonti ajaa pluginval 1.0.4:n tasolla 5 ja AudioProben jokaiselle paketointilistan VST3:lle. Viiden ryhmän QA-artefakteissa ovat results.csv, results.json ja pluginikohtaiset lokit, myös osittaisen virheen yhteydessä. Validaattorin tai mittausajon epäonnistuminen estää jakelupaketin ja julkaisun. Mittausten huomautukset vaativat tulkintaa efektin tehtävän mukaan. DSP-reports sisältää erillisten C++-testien tulosteet.
+
+[Ohjeet, testisignaalit ja rajat](lib/kirjasto/tools/qa/README.md)
+
+Testaus ajaa myös pluginvalin tasolla 10. Tämän lisäajon löydökset näkyvät raportissa erillään tasosta 5.
+
+Pelkkä mittausskriptien päivitys voidaan testata uudelleen saman kehityshaaran aiemmilla Windows-binääreillä aloittamalla commit-viesti sanoilla `QA-uusinta 123456`, missä numero on alkuperäisen Build-ajon tunnus. Alkuperäisen ajon viiden Group-paketin ja AudioProben on oltava vielä saatavilla. Työ varmistaa saman haaran, lähteet ja kirjaston käännöksessä käytetyt tiedostot. Uusinta ei tee jakelupakettia. Tavallinen push, käsikäynnistys ja mainin koonti kääntävät kaiken uudelleen.
+
+Ohitustestissä vertailukohta on sisäänmeno siirrettynä isännälle ilmoitetun viiveen verran. Katto, Spektriprässi, Särö, Suodin, Väri ja Muotoilija pitävät käsittelyn käynnissä myös isännän ohituksen aikana, jotta viivelinja ei katkea. Ohitus ei näissä vapauta koko laskentakuormaa. Tarkista raportista sekä bypass_samples että bypass_err_dbfs.
+
+SpectrumTest tarkistaa lisäksi Spektriprässin ohituksen kesken soiton ja vaatii 1 kHz:n sinin tasoeron jäävän alle 1 dB:n näytetaajuuksilla 44,1–192 kHz. Muiden taajuuksien erot voivat olla suurempia.

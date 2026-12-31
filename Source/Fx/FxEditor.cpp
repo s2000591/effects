@@ -1,4 +1,7 @@
 #include "FxEditor.h"
+#define STUDIO_VIEW
+#include "../Common/Inspector.h"
+#undef STUDIO_VIEW
 namespace fxp {
 using namespace juce;
 class InsertPanel final : public FxPanel
@@ -11,13 +14,14 @@ private:
     std::vector<float> visBuf;
     Label correction;
     ComboBox page;
+    Inspector scope {proc, &page};
     juce::TextButton undo{"Kumoa"}, redo{"Tee uudelleen"}, ab{"A / B"}, save{"Tallenna"}, load{"Avaa"};
     juce::ValueTree other;
     bool comparing = false;
     std::unique_ptr<juce::FileChooser> chooser;
     void preset (bool writing);
     bool isAction (const PSpec& p) const override { return p.style == PStyle::Action; }
-    int visual (const AlgoDef& d) const override { return d.visual; }
+    int visual (const AlgoDef& d) const override { return d.visual == 2 ? 2 : 0; }
     bool included (const AlgoDef& d, size_t i) const override {
         return d.id != "volcano" || i < 10 || int ((i - 10) / 12) == page.getSelectedId() - 1;
     }
@@ -60,7 +64,7 @@ InsertPanel::InsertPanel (FxProcessor& p) : FxPanel (p, 220)
     glob ("hicut", "Korkea leik.", "Hz", "Käsitellyn alipäästö (20 kHz = ohi)");
     glob ("width", "Leveys", "%", "Käsitellyn stereoleveys: 0 = mono, 100 % = ennallaan, 200 % = leveä");
     glob ("out", "Ulos", "dB", "Ulostulotaso");
-    finishPanel (20);
+    finishPanel (20, &scope, scope.displayHeight());
 }
 
 void InsertPanel::layoutExtras (Rectangle<int>& in)
@@ -84,6 +88,7 @@ void InsertPanel::refreshExtras (bool)
         correction.setText ("Auto Gain   " + String (proc.compensationDb.load(), 1) + " dB", dontSendNotification);
     undo.setEnabled (proc.history.canUndo());
     redo.setEnabled (proc.history.canRedo());
+    if (shown >= 0 && scope.index != shown) scope.select (shown);
     if (visKind) repaint (visArea);
 }
 

@@ -142,6 +142,16 @@ void FxProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 {
+    render (buffer, midi, false);
+}
+
+void FxProcessor::processBlockBypassed (AudioBuffer<float>& buffer, MidiBuffer& midi)
+{
+    render (buffer, midi, true);
+}
+
+void FxProcessor::render (AudioBuffer<float>& buffer, MidiBuffer& midi, bool bypass)
+{
     ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     auto main = getBusBuffer (buffer, true, 0);
@@ -198,9 +208,11 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
 
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
-    engine.process (L, R, n, bpm, ppq, scL, scR);
+    trace.begin(L,R,n,scL);
+    engine.process (L, R, n, bpm, ppq, scL, scR, bypass);
+    trace.end(L,R);
     compensationDb = engine.algo (engine.current())->correctionDb();
-    safety.process (L, R, n);
+    if (! bypass) safety.process (L, R, n);
     for (int ch = 2; ch < main.getNumChannels(); ++ch) main.clear (ch, 0, n);
 
     const int lat = engine.latency();

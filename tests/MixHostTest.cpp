@@ -19,6 +19,56 @@ void test(juce::VST3PluginFormat& format, const juce::File& dir, const juce::Str
     constexpr int frames=256;
     auto plugin=format.createInstanceFromDescription(*types[0],48000,frames,message);
     if (!plugin) throw std::runtime_error(message.toStdString());
+    if(name=="Riivinrauta"||name=="Mastermittari"||name=="Peitto"||name=="Vaisto"||name=="Leikkuri"||name=="Vertailu"){
+        bool sc=name=="Peitto"||name=="Vaisto"||name=="Vertailu";
+        if(sc){
+            auto layout=plugin->getBusesLayout();
+            require(layout.inputBuses.size()==2,"Sidechain missing");
+            layout.inputBuses.set(1,juce::AudioChannelSet::stereo());
+            require(plugin->setBusesLayout(layout),"Sidechain rejected");
+        }
+        plugin->prepareToPlay(48000,frames);
+        juce::AudioBuffer<float> data(sc?4:2,frames);
+        juce::MidiBuffer notes;
+        for(int block=0;block<90;++block){
+            data.clear();
+            if(sc)data.setSample(2,0,.4f);
+            for(int i=0;i<frames;++i)data.setSample(0,i,.125f);
+            plugin->processBlock(data,notes);
+            for(int i=0;i<frames;++i){
+                auto x=data.getSample(0,i);
+                require(std::isfinite(x)&&std::abs(data.getSample(1,i))<1e-5f,"Invalid output or crosstalk");
+                if(name!="Vaisto"&&name!="Leikkuri")require(std::abs(x-.125f)<1e-5f,"Analyser changed audio");
+            }
+        }
+        juce::MemoryBlock state;
+        plugin->getStateInformation(state);
+        require(state.getSize()>0,"Missing state");
+        plugin->setStateInformation(state.getData(),int(state.getSize()));
+        plugin->releaseResources();
+        return;
+    }
+    if(name=="Vaihemittari") {
+        auto layout=plugin->getBusesLayout();
+        require(layout.inputBuses.size()==2,"Kick sidechain missing");
+        layout.inputBuses.set(1,juce::AudioChannelSet::stereo());
+        require(plugin->setBusesLayout(layout),"Kick sidechain rejected");
+        plugin->prepareToPlay(48000,frames);
+        juce::AudioBuffer<float> data(4,frames);
+        juce::MidiBuffer notes;
+        for(int block=0;block<5;++block){
+            data.clear();
+            if(!block)data.setSample(0,0,.25f);
+            data.setSample(2,0,.4f);
+            plugin->processBlock(data,notes);
+            for(int i=0;i<frames;++i){
+                const float expected=block*frames+i==576?.25f:0.f;
+                require(std::abs(data.getSample(0,i)-expected)<1e-5f,"Wrong latency or kick leakage");
+            }
+        }
+        plugin->releaseResources();
+        return;
+    }
     plugin->prepareToPlay(48000,frames);
     juce::AudioProcessorParameter* match=nullptr;
     for (auto* p:plugin->getParameters()) {
@@ -67,7 +117,9 @@ int main(int argc,char** argv){
     juce::VST3PluginFormat vst;
     try {
         juce::File dir(juce::String::fromUTF8(argv[1]));
-        for(auto name:{"Isku","Spektriprassi","Vaakataso","Punnus","Puristin","Katto"})
+        if(dir.getChildFile("Riivinrauta.vst3").exists()){
+            for(auto name:{"Riivinrauta","Mastermittari","Peitto","Vaisto","Leikkuri","Vertailu"}) test(vst,dir,name);
+        }else for(auto name:{"Vaihemittari","Isku","Spektriprassi","Vaakataso","Punnus","Puristin","Katto"})
             test(vst,dir,name);
     } catch (const std::exception& e) {
         std::cerr<<e.what()<<std::endl;

@@ -165,7 +165,8 @@ inline AlgoDef makeGate()
             a.g.set (sb[std::clamp ((int) p[1], 0, 5)], (int) p[2], p[3], p[4], p[5], p[6], p[7]);
             a.g.setStereo (p[8] > 0.5f ? 1.0 : 0.0);
             uint16_t m = 0; for (int i = 0; i < 16; ++i) if (p[9 + i] > 0.5f) m |= (uint16_t) (1u << i);
-            a.g.setCustomMask (m); });
+            a.g.setCustomMask (m); }, nullptr,
+        [] (const GateW& a,std::vector<float>& out) { out={float(a.g.stepIndex())};return true; });
     return d;
 }
 

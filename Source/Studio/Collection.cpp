@@ -23,10 +23,16 @@ PSpec bipolar(const char* id,const char* name,float value=0) {return pf(id,name,
 PSpec hz(const char* id,const char* name,float value,float lo=20,float hi=18000) {
     return pf(id,name,lo,hi,value,"Hz",name,std::sqrt(lo*hi));
 }
+struct Volcano;
+struct Pattern;
 template<class T,class Setter>
 AlgoDef def(const char* id,const char* name,const char* desc,Params params,Setter setter) {
     AlgoDef d; d.id=id; d.name=name; d.desc=desc; d.params=std::move(params);
     d.make=maker<T>([](T& x,double fs){x.prepare(fs);},setter);
+    if constexpr(std::is_same_v<T,struct Volcano> || std::is_same_v<T,struct Pattern>){
+        d.make=maker<T>([](T& x,double fs){x.prepare(fs);},setter,nullptr,
+            [](const T& x,std::vector<float>& out){out={x.position()};return true;});
+    }
     return d;
 }
 struct DoubleStereo {
@@ -155,6 +161,7 @@ Defs filters(){
     return {f,w,makeLofi(),makeKaaos()};
 }
 struct Volcano {
+    float position()const{return float(t.soundingPosition());}
     kfx::Tulivuori t; int note=-1;
     void prepare(double sr){t.prepare(sr);note=-1;}
     void reset(){t.reset();}
@@ -209,6 +216,7 @@ struct Repeat:Clock {
     }
 };
 struct Pattern:Clock {
+    float position()const{return float(last);}
     klogic::Machine logic;
     kfx::Askeleet steps;
     kfx::Ketjuverho chain;
@@ -323,22 +331,47 @@ Defs spectral(){
     enc.timed=true;
     return {voc,makeVokooderi(),enc,makeKuiskaaja(),makeVarjo(),makeElama()};
 }
+struct Receiver : Rx {
+    CarrierEnvelope left,right;
+    int tail=0;
+    void prepare(double sr){Rx::prepare(sr);left.prepare(sr);right.prepare(sr);tail=0;}
+    void reset(){Rx::reset();left.reset();right.reset();tail=0;}
+    void process(float& l,float& r,const Transport& t){
+        const float dryL=l,dryR=r,gl=left.tick(l),gr=right.tick(r);
+        Rx::process(l,r,t);
+        // RxSlot crossfades for 30 ms. Follow the input until the old noise
+        // source has faded out, but never gate EME's delayed echoes.
+        const int type=slot.getType();
+        if(type==kfx::rxAgc || type==kfx::rxLink || type==kfx::rxSferics ||
+           type==kfx::rxJammer || type==kfx::rxDfs)
+            tail=int(std::ceil(.030*fs))+1;
+        else if(tail>0) --tail;
+        else return;
+        l=dryL+gl*(l-dryL);
+        r=dryR+gr*(r-dryR);
+    }
+};
 struct Link {
     radio::InterstellarRadio tx[2];
+    CarrierEnvelope left,right;
     float error=0;
-    void prepare(double rate){for(auto& x:tx)x.prepare(rate);}
-    void reset(){for(auto& x:tx)x.reset();}
+    void prepare(double rate){for(auto& x:tx)x.prepare(rate);left.prepare(rate);right.prepare(rate);}
+    void reset(){for(auto& x:tx)x.reset();left.reset();right.reset();}
     void process(float& l,float& r){
-        l=tx[0].process(l,1-error,error);r=tx[1].process(r,1-error,error);
+        l=left.tick(l)*tx[0].process(l,1-error,error);
+        r=right.tick(r)*tx[1].process(r,1-error,error);
     }
 };
 struct Tuner {
     kfx::PllTuner pll[2];
     double hz=500,res=.5,mode=.5;
-    void prepare(double sr){for(auto& p:pll)p.prepare(sr);}
-    void reset(){for(auto& p:pll)p.reset();}
+    CarrierEnvelope left,right;
+    void prepare(double sr){for(auto& p:pll)p.prepare(sr);left.prepare(sr);right.prepare(sr);}
+    void reset(){for(auto& p:pll)p.reset();left.reset();right.reset();}
     void process(float& l,float& r){
+        const float gl=left.tick(l),gr=right.tick(r);
         l=float(pll[0].process(l,hz,res,mode));r=float(pll[1].process(r,hz,res,mode));
+        if(mode>.5){l*=gl;r*=gr;}
     }
 };
 Defs radioFX(){
@@ -355,10 +388,10 @@ Defs radioFX(){
     auto pll=def<Tuner>("tuner","PLL","Vaihelukittu viritin. Lähtö vaihtuu suodatetusta signaalista erotussävelen kautta lukittuun oskillaattoriin.",
         {hz("center","Viritys",700,30,8000),unit("res","Kaappaus"),unit("mode","Lähtö")},
         [](Tuner& x,const float* p,const Ctx&){x.hz=p[0];x.res=p[1];x.mode=p[2];});
-    auto rx=def<Rx>("radio","Vastaanotin","A ja B ohjaavat valittua radiomallia. Esimerkiksi EME käyttää aikaa ja häipymistä, LINK laatua ja katkoksia.",
+    auto rx=def<Receiver>("radio","Vastaanotin","A ja B ohjaavat valittua radiomallia. Esimerkiksi EME käyttää aikaa ja häipymistä, LINK laatua ja katkoksia.",
         {pc("type","Malli","EME|Whistler|SSB|AGC|Link|Sferics|Jammer|DFS",0,"Vastaanottimen efekti"),
          unit("a","A"),unit("b","B"),bipolar("drift","SSB-ryömintä")},
-        [](Rx& x,const float* p,const Ctx&){x.slot.set(1+int(p[0]),1,p[1],p[2]);x.ctx.drift=p[3];});
+        [](Receiver& x,const float* p,const Ctx&){x.slot.set(1+int(p[0]),1,p[1],p[2]);x.ctx.drift=p[3];});
     return {link,rx,pll,makeModeemi(),makeLogiikka(),makePakkaus(),pedal<kfx::dCrush>()};
 }
 } // namespace

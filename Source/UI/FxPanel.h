@@ -35,7 +35,10 @@ protected:
     virtual int visual (const AlgoDef&) const { return 0; }
     virtual void layoutExtras (juce::Rectangle<int>&) = 0;
     virtual void refreshExtras (bool force) = 0;
-    void finishPanel (int hz);
+    virtual void layoutToolbar (juce::Rectangle<int>&) {}
+    void finishPanel (int hz, juce::Component* display, int height, int toolbarHeight = 0);
+    juce::Component* inspector = nullptr;
+    int displayHeight = 0;
     void glob (const char* id, const char* name, const char* unit, const char* tip);
     const int kFaderH;
     struct Ctrl
