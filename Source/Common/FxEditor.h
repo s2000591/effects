@@ -49,7 +49,7 @@ private:
     int neededAlgoHeight (const AlgoDef& d) const;
     static bool isNote (const PSpec& p) { return p.type == PType::Toggle && p.id.size() >= 2 && p.id[0] == 'n' && std::isdigit ((unsigned char) p.id[1]); }
 
-    bool isRain() const { return proc.getInfo().name == "Sadekone"; }
+    bool isRain() const { return proc.getInfo().editor == PluginInfo::Editor::rain; }
     void layoutRain();
     void refreshRain();
     void paintRain (juce::Graphics&);

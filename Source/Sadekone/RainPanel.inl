@@ -93,7 +93,7 @@ void FxEditor::refreshRain()
         c.main()->setAlpha (idle ? .39f : 1.f);
         if (i==0)
         {
-            c.label.setText (next[25]>.5f ? String ("Aika / jako") : String ("Aika"),dontSendNotification);
+            c.label.setText (String::fromUTF8 (locked ? "◆ " : "") + (next[25]>.5f ? "Aika / jako" : "Aika"),dontSendNotification);
             c.slider->setVisible (next[25]<=.5f);
         }
         if (c.slider)
@@ -101,7 +101,7 @@ void FxEditor::refreshRain()
             auto& props=c.slider->getProperties();
             if (locked) props.set ("rainPosition", c.slider->valueToProportionOfLength (next[i]));
             else props.remove ("rainPosition");
-            c.slider->updateText();
+            if (locked) c.slider->updateText();
         }
         // Never write a morphed choice back into the host attachment.
         if (c.combo || c.toggle) c.main()->setVisible (!locked);
@@ -161,10 +161,10 @@ void FxEditor::paintRain (Graphics& g)
     if (highlight>=0)
         card ({18,81+highlight*40,712,39},muted.withAlpha(.12f));
     for (int y : {120,141,181,220}) { g.setColour (muted.withAlpha (.20f)); g.drawHorizontalLine (y,left,left+span); }
-    int near=-1, distance=10000;
+    int closestTap=-1, distance=10000;
     auto xOf=[&](int i){return left+roundToInt (span*map.taps[(size_t)i].time/map.seconds);};
     for (int i=0;i<map.count;++i)
-        if (int d=std::abs (xOf(i)-rainCursor); rainCursor>=0 && d<distance) { near=i; distance=d; }
+        if (int d=std::abs (xOf(i)-rainCursor); rainCursor>=0 && d<distance) { closestTap=i; distance=d; }
     float lastX=0,lastY[3]={};
     for (int i=0;i<map.count;++i)
     {
@@ -184,9 +184,9 @@ void FxEditor::paintRain (Graphics& g)
             lastY[lane]=y;
         }
         lastX=x;
-        if (i==near) { g.setColour (ink.withAlpha (.75f)); g.drawVerticalLine ((int)x,81,237); }
+        if (i==closestTap) { g.setColour (ink.withAlpha (.75f)); g.drawVerticalLine ((int)x,81,237); }
     }
-    txt (near<0 ? "Osoita hanaa nähdäksesi arvot" : "Hana "+String(near+1)+"   /   "+ms(map.taps[(size_t)near].time),305,55,268,22,muted);
+    txt (closestTap<0 ? "Osoita hanaa nähdäksesi arvot" : "Hana "+String(closestTap+1)+"   /   "+ms(map.taps[(size_t)closestTap].time),305,55,268,22,muted);
     card ({748,50,320,210},slate);
     txt ("A    /    MAKRO    /    B",762,55,280,22,aqua,13,true);
     txt (rainMacro ? "◆  Makro ohjaa merkittyjä säätimiä" : "Säätimet ovat käsiohjauksessa",762,211,296,20,ink);
@@ -201,10 +201,10 @@ void FxEditor::paintRain (Graphics& g)
         }
     }
     card ({748,382,320,106},slate);
-    if (near>=0)
+    if (closestTap>=0)
     {
-        const auto& t=map.taps[(size_t)near];
-        txt ("HANA  "+String (near+1)+"    /    "+ms(t.time),762,386,286,23,aqua,14,true);
+        const auto& t=map.taps[(size_t)closestTap];
+        txt ("HANA  "+String (closestTap+1)+"    /    "+ms(t.time),762,386,286,23,aqua,14,true);
         txt ("Taso  "+String(t.level*100,0)+" %      Stereo  "+String(std::abs(t.pan)*100,0)+" % "+(t.pan<0?"L":"R"),762,414,290,24,ink);
         txt ((p[8]? hz(t.hz) : String("Suodin ohi"))+"      Sävel  "+String(t.pitch,2)+" st",762,442,290,24,ink);
     }

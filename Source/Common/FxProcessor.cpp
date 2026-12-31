@@ -165,7 +165,8 @@ void FxProcessor::processBlock (AudioBuffer<float>& buffer, MidiBuffer& midi)
             if (auto ppq = pos->getPpqPosition()) if (pos->getIsPlaying()) engine.position (*ppq);
         }
 
-    displayBpm.store (bpm > 0 ? (float) bpm : 120.f, std::memory_order_relaxed);
+    if (info.editor == PluginInfo::Editor::rain)
+        displayBpm.store (bpm > 0 ? (float) bpm : 120.f, std::memory_order_relaxed);
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
     // Render up to each event so an attack never retunes samples earlier in the block.

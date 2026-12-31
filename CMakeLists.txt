@@ -109,11 +109,11 @@ insert_fx(Silmukka Sil9 Delay)
 insert_fx(Kudos Kud9 Other)
 insert_fx(Hairio Hai9 Other)
 
-# käyttöliittymän kuvakaappaukset (kehitysapu, ei Windows-buildissa)
+# Käyttöliittymätesti ja kuvakaappaukset Sadekoneen oikealla pluginitehtaalla
 option(FX_BUILD_SNAPSHOT "Build UI snapshot tool" OFF)
 if(FX_BUILD_SNAPSHOT)
     juce_add_console_app(Snapshot PRODUCT_NAME "Snapshot")
-    target_sources(Snapshot PRIVATE tools/Snapshot.cpp Source/Common/FxProcessor.cpp Source/Common/FxEditor.cpp)
+    target_sources(Snapshot PRIVATE tools/Snapshot.cpp Source/Sadekone/Plugin.cpp Source/Common/FxProcessor.cpp Source/Common/FxEditor.cpp)
     target_include_directories(Snapshot PRIVATE ${KIRJASTO})
     target_compile_definitions(Snapshot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JucePlugin_VersionString="dev")
     target_link_libraries(Snapshot PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)

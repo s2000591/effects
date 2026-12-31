@@ -6,6 +6,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     fxp::PluginInfo info;
     info.name = "Sadekone";
+    info.editor = fxp::PluginInfo::Editor::rain;
     info.defs = fxp::sadekoneAlgos();
     info.predelay = false;
     info.syncDefault = true;
