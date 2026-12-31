@@ -32,8 +32,8 @@ static State::ParameterLayout layout(){
     State::ParameterLayout l;
     for(auto d:defs)l.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},String::fromUTF8(d.label),
         NormalisableRange<float>(d.lo,d.hi,d.step,d.skew),d.init));
-    if(tool==clip)l.add(std::make_unique<AudioParameterChoice>(ParameterID{"shape",1},"Muoto",StringArray{"Hard","Tanh","Sini","Epäsymmetrinen"},0));
-    if(tool==riivi)l.add(std::make_unique<AudioParameterBool>(ParameterID{"apply",1},"Leikkaa myös livenä",false));
+    if(tool==clip)l.add(std::make_unique<AudioParameterChoice>(ParameterID{"shape",1},"Muoto",StringArray{"Hard","Tanh","Sini",String::fromUTF8("Epäsymmetrinen")},0));
+    if(tool==riivi)l.add(std::make_unique<AudioParameterBool>(ParameterID{"apply",1},String::fromUTF8("Leikkaa myös livenä"),false));
     return l;
 }
 struct Record {

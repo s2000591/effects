@@ -9,9 +9,9 @@ class Editor final:public AudioProcessorEditor,private Timer {
     std::array<PointOfInterest,3> best{};
     Slider knobs[num];
     std::unique_ptr<State::SliderAttachment> sliders[num];
-    TextButton freeze{"Mikä sattui?"},loop{"Silmukka"},pick[3],audition[5],clear{"Nollaa mittaus"};
+    TextButton freeze{String::fromUTF8("Mikä sattui?")},loop{"Silmukka"},pick[3],audition[5],clear{"Nollaa mittaus"};
     ComboBox length,shape;
-    ToggleButton commit{"Leikkaa livenä"},match{"Tasaa RMS"};
+    ToggleButton commit{String::fromUTF8("Leikkaa livenä")},match{"Tasaa RMS"};
     std::unique_ptr<State::ButtonAttachment> att;
     std::unique_ptr<State::ComboBoxAttachment> shapeAtt;
     int choices=0;
@@ -45,7 +45,9 @@ class Editor final:public AudioProcessorEditor,private Timer {
                 for(size_t k=first;k<stop;++k){
                     auto& c=columns[k];
                     intensity=std::max(intensity,(c.level[j]+90)/76.f);
-                    if(c.score[j]>score){score=c.score[j];at=c.centre;hz=c.freq[j];}
+                    // Distinguish equally prominent peaks by their actual strength.
+                    const float rank=c.score[j]+(c.score[j]>0?.01f*std::clamp(c.level[j]+90,0.f,90.f):0.f);
+                    if(rank>score){score=rank;at=c.centre;hz=c.freq[j];}
                 }
                 if(first==stop&&first>0&&t>=columns.front().centre){
                     auto& c=columns[first-1];intensity=(c.level[j]+90)/76.f;score=c.score[j];
@@ -65,7 +67,7 @@ class Editor final:public AudioProcessorEditor,private Timer {
         }
         for(int i=0;i<3;++i){
             pick[i].setEnabled(best[i].hz>0);
-            pick[i].setButtonText(best[i].hz>0?String(best[i].hz,0)+" Hz   /   "+String((end-best[i].sample)/rec->main.sr,2)+" s sitten":String("—"));
+            pick[i].setButtonText(best[i].hz>0?String(roundToInt(best[i].hz))+" Hz   /   "+String((end-best[i].sample)/rec->main.sr,2)+" s sitten":String(String::fromUTF8("—")));
         }
     }
     void timerCallback()override{
@@ -98,7 +100,7 @@ class Editor final:public AudioProcessorEditor,private Timer {
             }
             if(changed)buildMap();
             bool frozen=p.hold.load();
-            freeze.setButtonText(frozen?"Jatka":tool==riivi?"Mikä sattui?":"Pysäytä");
+            freeze.setButtonText(frozen?"Jatka":tool==riivi?String::fromUTF8("Mikä sattui?"):String::fromUTF8("Pysäytä"));
             button(freeze,frozen);button(loop,p.listen.load());loop.setEnabled(frozen);
         }else if(tool==master)last=n;
         else if(n>=fft.n&&last!=n){
@@ -136,7 +138,7 @@ public:
             clear.onClick=[this]{origin=last;p.resetMeter=true;};
         }
         if(tool==clip){
-            shape.addItemList(StringArray{"Hard","Tanh","Sini","Epäsymmetrinen"},1);
+            shape.addItemList(StringArray{"Hard","Tanh","Sini",String::fromUTF8("Epäsymmetrinen")},1);
             add(shape,761,15,219,32);
             shapeAtt=std::make_unique<State::ComboBoxAttachment>(p.state,"shape",shape);
         }
@@ -146,8 +148,8 @@ public:
         }
         StringArray labels;
         if(tool==riivi)labels=StringArray{"Live / alkup.","Eristetty","Vaimennettu","Erotus","Korosta +4 dB"};
-        if(tool==peitto)labels=StringArray{"Alkuperäinen","Pääkaista","Sivukaista","Molemmat"};
-        if(tool==duck||tool==clip)labels=StringArray{"Käsitelty","Erotus"};
+        if(tool==peitto)labels=StringArray{String::fromUTF8("Alkuperäinen"),String::fromUTF8("Pääkaista"),"Sivukaista","Molemmat"};
+        if(tool==duck||tool==clip)labels=StringArray{String::fromUTF8("Käsitelty"),"Erotus"};
         if(tool==reference)labels=StringArray{"A   Oma","B   Referenssi","Erotus"};
         choices=labels.size();
         for(int i=0;i<choices;++i){
@@ -181,13 +183,13 @@ public:
             g.setColour(c);g.setFont(FontOptions(sz,sz>=16?Font::bold:Font::plain));
             g.drawFittedText(s,x,y-14,w,28,Justification::centredLeft,1);
         };
-        auto level=[](float v){return v<-100?String("—"):String(v,1);};
-        text(24,30,270,p.getName().toUpperCase(),aqua,23);
+        auto level=[](float v){return v<-100?String(String::fromUTF8("—")):String(v,1);};
+        text(24,30,270,tool==duck?String::fromUTF8("VÄISTÖ"):p.getName().toUpperCase(),aqua,23);
         if(aux)text(280,31,280,p.keyDB.load()<-80?String("Sivuketju hiljainen"):String("Sivuketju   ")+level(p.keyDB)+" dBFS",warm);
         g.setColour(panel);g.fillRoundedRectangle(16.f,62.f,968.f,408.f,10.f);
         if(spectral){
-            text(32,82,560,tool==riivi?"RESONANSSIT     /     Valitse aika ja taajuus":"PEITTO     /     Oranssi näyttää yhteisen energian",ink,16);
-            text(680,82,290,p.hold.load()?"PYSÄYTETTY":"HISTORIA   /   "+String(rec?(end-start)/rec->main.sr:0.,1)+" s",aqua);
+            text(32,82,560,tool==riivi?"RESONANSSIT     /     Valitse aika ja taajuus":String::fromUTF8("PEITTO     /     Oranssi näyttää yhteisen energian"),ink,16);
+            text(680,82,290,p.hold.load()?String::fromUTF8("PYSÄYTETTY"):"HISTORIA   /   "+String(rec?(end-start)/rec->main.sr:0.,1)+" s",aqua);
             if(!columns.empty()){
                 g.setImageResamplingQuality(Graphics::lowResamplingQuality);
                 g.drawImage(map,area.toFloat());
@@ -206,12 +208,16 @@ public:
                 auto xFor=[&](int64_t t){return 80.f+880.f*(t-start)/(end-start);};
                 if(p.hold&&end>start){
                     float x=std::clamp(xFor(p.centre.load()),80.f,960.f);
+                    const auto duration=tool==riivi?p.raw[3]->load():1.5f;
+                    float width=std::min(880.f,float(880*duration*rec->main.sr/(end-start)));
+                    float left=std::clamp(x-width*.5f,80.f,960.f-width);
+                    g.setColour(ink.withAlpha(.08f));g.fillRect(left,104.f,width,288.f);
                     g.setColour(ink);g.drawVerticalLine((int)x,104,392);
                 }
                 for(auto& q:best)if(q.hz>0){
                     g.setColour(warm);g.drawEllipse(xFor(q.sample)-7,yFor(q.hz)-7,14,14,1.8f);
                 }
-            }else text(110,220,780,"Käynnistä toisto. Valitse sitten kartalta tutkittava kohta.",muted,19);
+            }else text(110,220,780,String::fromUTF8("Käynnistä toisto. Valitse sitten kartalta tutkittava kohta."),muted,19);
         }else if(tool==master){
             const char* names[]={"LUFS   /   I","LUFS   /   S","LUFS   /   M","TRUE PEAK","NÄYTEHUIPPU"};
             float vals[]={p.integrated,p.shortLU,p.meter,p.peakDB,p.sampleDB};
@@ -231,9 +237,9 @@ public:
                 g.setColour(aqua);g.drawLine(x-.74f,y(a.l),x,y(b.l),1.6f);
                 g.setColour(warm);g.drawLine(x-.74f,y(a.r),x,y(b.r),1.4f);
             }
-            text(35,449,920,"120 s      /      Turkoosi   hetkellinen LUFS      ·      Oranssi   dBTP      ·      Valkoinen   tavoite",muted);
+            text(35,449,920,String::fromUTF8("120 s      /      Turkoosi   hetkellinen LUFS      ·      Oranssi   dBTP      ·      Valkoinen   tavoite"),muted);
         }else{
-            text(36,88,600,tool==clip?"TULO   /   LÄHTÖ":tool==duck?"PÄÄRAITA   /   OHJAUS":"OMA   /   REFERENSSI",ink,17);
+            text(36,88,600,tool==clip?String::fromUTF8("TULO   /   LÄHTÖ"):tool==duck?String::fromUTF8("PÄÄRAITA   /   OHJAUS"):"OMA   /   REFERENSSI",ink,17);
             for(int i=0;i<rows;++i){
                 float x=42+i*8.15f;
                 auto draw=[&](float v,Colour col,float offset){
@@ -243,7 +249,7 @@ public:
                 draw(primary.level[i],aqua,0);draw(secondary.level[i],warm,3.5f);
             }
             for(int f:{40,100,250,500,1000,2000,4000,8000,16000})text(28+(int)(rowFor(f)*8.15),411,66,String(f),muted,12);
-            text(40,446,895,tool==duck?"Väistö   "+level(p.meter)+" dB":tool==reference?"RMS-korjaus   "+level(p.match.load()?p.meter.load():0.f)+" dB    /    A ja B tulevat eri tuloista":"4× ylinäytteistys    /    32 näytteen viive",ink);
+            text(40,446,895,tool==duck?String::fromUTF8("Väistö   ")+level(p.meter)+" dB":tool==reference?"RMS-korjaus   "+level(p.match.load()?p.meter.load():0.f)+" dB    /    A ja B tulevat eri tuloista":String::fromUTF8("4× ylinäytteistys    /    32 näytteen viive"),ink);
         }
         for(int i=0;i<num;++i)text(34+i*std::min(450,944/num),490,174,String::fromUTF8(defs[i].label),muted);
     }

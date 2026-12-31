@@ -29,20 +29,20 @@ static State::ParameterLayout makeParams(){
     for(auto& d:defs){
         NormalisableRange<float> range(d.lo,d.hi,d.hi==2?1.f:String(d.id)=="attack"?.01f:.1f);
         if(String(d.id)=="attack"||String(d.id)=="release")range.setSkewForCentre(d.value);
-        p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,range,d.value));
+        p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},String::fromUTF8(d.label),range,d.value));
     }
     if(kind!=2)p.add(std::make_unique<AudioParameterBool>(ParameterID{"auto",1},"Auto Gain",kind==0));
     if(kind==0){
         StringArray names;
-        for(auto& profile:profiles)names.add(profile.name);
+        for(auto& profile:profiles)names.add(String::fromUTF8(profile.name));
         p.add(std::make_unique<AudioParameterChoice>(ParameterID{"style",1},"Malli",names,0));
     }
     if(kind==0){
         p.add(std::make_unique<AudioParameterBool>(ParameterID{"easy",1},"Pika",false));
-        for(auto& d:quick)p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,NormalisableRange<float>(0,100,.1f),d.value));
+        for(auto& d:quick)p.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},String::fromUTF8(d.label),NormalisableRange<float>(0,100,.1f),d.value));
     }
     if(kind==0)p.add(std::make_unique<AudioParameterBool>(ParameterID{"sc",1},"Ulkoinen sivuketju",false));
-    if(kind==2)p.add(std::make_unique<AudioParameterChoice>(ParameterID{"peakMode",1},"Mittaus",StringArray{"Näytehuippu","True peak 4x","True peak 8x"},0));
+    if(kind==2)p.add(std::make_unique<AudioParameterChoice>(ParameterID{"peakMode",1},"Mittaus",StringArray{String::fromUTF8("Näytehuippu"),"True peak 4x","True peak 8x"},0));
     return p;
 }
 struct Processor final:AudioProcessor {
@@ -191,7 +191,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
             scAtt=std::make_unique<State::ButtonAttachment>(p.state,"sc",sc);
         }
         if(kind==2){
-            peakMenu.addItemList(StringArray{"Näytehuippu","True peak 4x","True peak 8x"},1);
+            peakMenu.addItemList(StringArray{String::fromUTF8("Näytehuippu"),"True peak 4x","True peak 8x"},1);
             addAndMakeVisible(peakMenu);peakMenu.setBounds(14,425,205,34);
             peakAtt=std::make_unique<State::ComboBoxAttachment>(p.state,"peakMode",peakMenu);
         }
@@ -207,7 +207,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
                 macroAtt[i]=std::make_unique<State::SliderAttachment>(p.state,quick[i].id,m);
             }
             int index=0;
-            for(auto& m:profiles)styleMenu.addItem(m.name,++index);
+            for(auto& m:profiles)styleMenu.addItem(String::fromUTF8(m.name),++index);
             addAndMakeVisible(styleMenu);styleMenu.setBounds(108,426,178,34);
             styleMenu.setSelectedItemIndex(p.style(),dontSendNotification);
             styleMenu.onChange=[this]{p.selectStyle(styleMenu.getSelectedItemIndex());};
@@ -254,20 +254,20 @@ struct Editor final:AudioProcessorEditor,private Timer {
         if(kind==0){
             g.drawText("AG "+String(p.comp.load(),1)+" dB",697,12,116,34,Justification::centredRight);
             if(p.easy()){
-                g.drawText("Määrä säätää kynnystä ja suhdetta. Luonne siirtää VCA:sta optoon.",115,425,618,36,Justification::centredLeft);
-                for(int i=0;i<3;i++)g.drawText(quick[i].label,10+204*i,278,204,24,Justification::centred);
+                g.drawText(String::fromUTF8("Määrä säätää kynnystä ja suhdetta. Luonne siirtää VCA:sta optoon."),115,425,618,36,Justification::centredLeft);
+                for(int i=0;i<3;i++)g.drawText(String::fromUTF8(quick[i].label),10+204*i,278,204,24,Justification::centred);
                 g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
-                for(int i=6;i<8;i++)g.drawText(defs[i].label,10+pitch*i,278,pitch,24,Justification::centred);
-                g.drawText("VCA   →   Opto",622,60,200,40,Justification::centred);
+                for(int i=6;i<8;i++)g.drawText(String::fromUTF8(defs[i].label),10+pitch*i,278,pitch,24,Justification::centred);
+                g.drawText(String::fromUTF8("VCA   →   Opto"),622,60,200,40,Justification::centred);
                 g.setColour(Colour(0xff73e6c6));
                 g.fillRect(636,115,int(p.params[2]->load()*1.7f),8);
                 return;
             }
-            g.drawText(profiles[p.style()].hint,296,425,437,36,Justification::centredLeft);
+            g.drawText(String::fromUTF8(profiles[p.style()].hint),296,425,437,36,Justification::centredLeft);
             g.drawText("Vaimennus "+String(p.meter.load(),1)+" dB",184,12,201,34,Justification::centredLeft);
             g.setColour(Colour(0xff10191e));g.fillRect(622,59,200,209);
             Values v{};for(int i=0;i<num;i++)v[i]=p.raw[i]->load();
-            g.setColour(Colour(0xffadbcbc));g.drawText("Tulo → lähtö   /   −60 … 0 dB",625,60,194,26,Justification::centred);
+            g.setColour(Colour(0xffadbcbc));g.drawText(String::fromUTF8("Tulo → lähtö   /   −60 … 0 dB"),625,60,194,26,Justification::centred);
             g.setColour(Colour(0xff354849));
             for(int i=0;i<=5;i++){g.drawHorizontalLine(250-32*i,642,802);g.drawVerticalLine(642+32*i,90,250);}
             g.drawLine(642,250,802,90);
@@ -291,7 +291,7 @@ struct Editor final:AudioProcessorEditor,private Timer {
             g.setColour(Colours::white);g.fillRect(489+int(corr*125),18,4,20);
         }else g.drawText("Ennakko 3 ms    /    Vaimennus "+String(p.meter.load(),1)+" dB",170,11,460,35,Justification::centredRight);
         g.setColour(Colour(0xffc7dad1));
-        for(int i=0;i<num;i++)g.drawText(defs[i].label,10+pitch*i,278,pitch,24,Justification::centred);
+        for(int i=0;i<num;i++)g.drawText(String::fromUTF8(defs[i].label),10+pitch*i,278,pitch,24,Justification::centred);
     }
 };
 AudioProcessorEditor* Processor::createEditor(){return new Editor(*this);}
