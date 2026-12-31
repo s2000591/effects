@@ -1,4 +1,5 @@
 #include "FxEditor.h"
+#include "../Sadekone/TapMap.h"
 
 namespace fxp
 {
@@ -39,6 +40,8 @@ FxLook::FxLook (Colour acc) : accent (acc)
 
 void FxLook::drawRotarySlider (Graphics& g, int x, int y, int w, int h, float pos, float start, float end, Slider& s)
 {
+    if (s.getProperties().contains ("rainPosition"))
+        pos = (float) (double) s.getProperties()["rainPosition"];
     const auto b = Rectangle<int> (x, y, w, h).toFloat().reduced (4.0f);
     const float r = jmin (b.getWidth(), b.getHeight()) * 0.5f;
     const auto c = b.getCentre();
@@ -260,9 +263,10 @@ FxEditor::FxEditor (FxProcessor& p) : AudioProcessorEditor (&p), proc (p), look 
     int maxH = 0;
     for (auto& d : info.defs) maxH = jmax (maxH, neededAlgoHeight (d));
     algoAreaH = maxH;
-    setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
+    if (isRain()) setSize (1080,728);
+    else setSize (kW, kHeader + kDesc + kGlobalH + algoAreaH + 12);
     buildAlgo (proc.currentAlgo());
-    startTimerHz (10);
+    startTimerHz (isRain() ? 30 : 10);
 }
 
 FxEditor::~FxEditor() { setLookAndFeel (nullptr); }
@@ -279,6 +283,7 @@ void FxEditor::timerCallback()
     const int a = proc.currentAlgo();
     if (a != shown) buildAlgo (a);
     updateMacroMarks (false);
+    if (isRain()) refreshRain();
 }
 
 // makron ohjaamat säätimet: ◆ nimen edessä, korostusväri ja himmeä nuppi (nupin arvo ei silloin soi)
@@ -341,8 +346,11 @@ void FxEditor::buildAlgo (int algo)
     repaint();
 }
 
+#include "../Sadekone/RainPanel.inl"
+
 void FxEditor::paint (Graphics& g)
 {
+    if (isRain()) { paintRain (g); return; }
     g.fillAll (bg);
     g.setColour (look.accent.withAlpha (0.6f));
     g.fillRect (0, kHeader - 3, getWidth(), 2);
@@ -350,6 +358,7 @@ void FxEditor::paint (Graphics& g)
 
 void FxEditor::resized()
 {
+    if (isRain()) { layoutRain(); return; }
     auto r = getLocalBounds().reduced (12, 0);
     auto head = r.removeFromTop (kHeader).withTrimmedBottom (8).withTrimmedTop (8);
     title.setBounds (head.removeFromLeft (190));

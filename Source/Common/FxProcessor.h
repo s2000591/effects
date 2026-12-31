@@ -7,6 +7,7 @@ namespace fxp
 {
 struct PluginInfo
 {
+    enum class Editor { standard, rain };
     juce::String name;           // "Kaiku" / "Viive"
     std::vector<AlgoDef> defs;
     bool predelay = false;       // Esiviive-nuppi (kaiut)
@@ -17,6 +18,7 @@ struct PluginInfo
     bool macroOnDefault = false; // makro päällä oletuksena
     float mixDefault = 0.3f;
     juce::uint32 accent = 0xff4fa3d9;
+    Editor editor = Editor::standard;
 };
 
 // parametrin id algoritmin parametrille
@@ -66,6 +68,7 @@ public:
     bool macroActive() const { return info.macro && raw ("macroOn") > 0.5f; }
     float macroValue() const { return info.macro ? raw ("macro") : 0.0f; }
 
+    std::atomic<float> displayBpm { 120.f };
     PluginInfo info;
     juce::AudioProcessorValueTreeState apvts;
 
