@@ -58,10 +58,15 @@ class Processor final : public juce::AudioProcessor {
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p50",1},"Rain",0.f,1.f,0.f));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p51",1},"Wind",-1.f,1.f,0.f));
         list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"p52",1},"Dry time",.2f,12.f,3.f));
+        const char* names[]={"Temperature","Vapour","Lightning","Gravity"};
+        for(int i=0;i<4;i++)
+            list.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{hiu::id(53+i),1},
+                names[i],i==0?-1.f:0.f,1.f,0.f));
+        list.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"p57",1},"Water cycle",false));
         return list;
     }
     juce::AudioProcessorValueTreeState state{*this,nullptr,"Parameters",layout()};
-    std::array<std::atomic<float>*,53> values{};
+    std::array<std::atomic<float>*,58> values{};
     hiu::Engine engine;
     hiu::DisplayPort screen;
 public:
@@ -100,6 +105,8 @@ public:
         auto& p=engine.p; int rule;
         for(int i=0;i<4;i++) p.pan[i]=values[46+i]->load();
         p.rain=values[50]->load(); p.wind=values[51]->load(); p.dry=values[52]->load();
+        p.temp=values[53]->load();p.vapour=values[54]->load();
+        p.bolt=values[55]->load();p.gravity=values[56]->load();p.cycle=values[57]->load()>.5f;
         engine.splash(screen.takeDrops());
         p.mix = values[0]->load();
         p.freeze = values[1]->load();

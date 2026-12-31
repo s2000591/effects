@@ -90,4 +90,26 @@ int main(){
     require(stereo.r>stereo.l,"pan");
     rain.p.rain=1;rain.p.wind=-1;run(96000);
     require(picture.moisture[0]>.5f,"auto rain");
+
+    rain.p.rain=0;rain.p.wind=0;rain.p.pan[0]=0;
+    rain.p.temp=-1;run(96000);
+    require(picture.ice[0]>.8f && picture.moisture[0]<.01f,"ice formation");
+    require(picture.count && picture.dots[0].duration>.25f,"ice grain length");
+    rain.p.temp=1;rain.p.vapour=1;run(24000);
+    bool steam=false;
+    for(int i=0;i<picture.count;i++)steam|=picture.dots[i].kind==1 && picture.dots[i].speed==2;
+    require(steam,"missing vapour");
+    run(144000);
+    require(picture.ice[0]==0 && picture.moisture[0]==0,"thaw");
+    rain.p.gravity=1;rain.p.bolt=1;run(1440);
+    int sparks=0;
+    for(int i=0;i<picture.count;i++)sparks+=picture.dots[i].kind>=2;
+    require(picture.flash[0]>0 && sparks==2,"lightning split");
+    run(24000);
+    require(picture.count && picture.dots[0].speed<1,"gravity pitch");
+    rain.p.gravity=rain.p.bolt=0;rain.p.cycle=true;
+    run(48000*6);
+    require(picture.ice[0]>.1f,"cycle ice");
+    run(48000*9);
+    require(!picture.ice[0] && picture.moisture[0]<.01f,"cycle dry");
 }

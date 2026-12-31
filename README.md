@@ -27,6 +27,18 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
     täydestä märkyydestä sekunteina. WIND liikuttaa ryhmiä eri vaiheissa.
     Pisarat kohdistuvat lukupäihin, joten kastuminen jatkuu uusissa rakeissa. Sade ja
     tuuli alkavat nollasta. Muut näkymät eivät sammuta niitä. Init palauttaa säätimet.
+  - CYCLE 16 s käynnistää toistuvan kierron. Sade alkaa heti, pakkanen 2,5 s ja
+    sulaminen 7,5 s kohdalla. 13 s kohdalla lämpötila palautuu neutraaliksi.
+    Kierto ohittaa TEMP-säädön ja ohjaa sadetta sekä höyryn vähimmäismäärää.
+    DRY ja sateen määrä vaikuttavat siihen, ehtiikö kaikki kuivua ennen seuraavaa kierrosta.
+  - TEMP on suhteellinen lämpötila (−1…1). Jää lukitsee ryhmän liikettä ja pidentää
+    uusia rakeita enintään kolminkertaisiksi. VAPOUR synnyttää haihtuvasta vedestä
+    oktaavia ylempiä 240 ms rakeita. BOLT säätää salamoiden tiheyttä. Kukin isku
+    tuottaa kaksi 76 ms katkelmaa eri puolille stereokuvaa, nopeuksilla 3x ja 4x.
+    MIDI-tilassa lisärakeet käyttävät alinta painettua kosketinta.
+  - GRAVITY vetää kohti keskustaa, kaventaa stereokuvaa ja hidastaa uusia rakeita
+    enintään oktaavin. Toistonopeus lukitaan rakeen syntyessä. Kaikilla rakeilla
+    on yhteinen 256 äänen raja. Vanhat efektiasetukset toimivat uusien säätimien nolla-arvoilla.
 * Orbit kiertää neljällä kehällä rakeen elinkaaren ja suunnan mukaan.
 * Weave näyttää valitun Cells- tai Weave-pään 16 viimeistä riviä.
   Syttyvä ruutu tarkoittaa Wearin läpäissyttä laukaisuyritystä. MIDI ja puskurin
@@ -37,7 +49,7 @@ näyttävät todelliset lukukohdat. Freeze pysäyttää kirjoituksen, ei rakeita
 Load preset kopioi asetukset nykyisiin parametreihin. Avaruuspöly levittää kolme
 kerrosta, Jäätynyt kuoro soi pitkin rakein (kokeile Freezeä parin sekunnin jälkeen),
 Persialainen matto avaa kudonnan ja Konehuone yhdistää iskut kelloon.
-Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 53 oletusta.
+Nämä neljä säilyttävät Freezen ja MIDI-juuren. Init palauttaa kaikki 58 oletusta.
 Valinta ei tyhjennä äänipuskuria. Aiemmat parametritunnisteet ja projektit säilyvät.
 
 ## 0.8.0 – miksaus

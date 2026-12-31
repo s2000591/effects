@@ -19,7 +19,7 @@ int main() {
     processor.prepareToPlay(48000,800);
     std::cerr<<"Opening editor, parameters: "<<processor.getParameters().size()<<std::endl;
     std::unique_ptr<juce::AudioProcessorEditor> editor(processor.createEditor());
-    if(!editor || processor.getParameters().size()!=53) return 1;
+    if(!editor || processor.getParameters().size()!=58) return 1;
     auto& ui=static_cast<hiu::Editor&>(*editor);
     auto* preset=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("factory"));
     auto* view=dynamic_cast<juce::ComboBox*>(ui.findChildWithID("view"));
@@ -39,7 +39,14 @@ int main() {
                 slider->setValue(j==50?.85:j==51?.42:3.,juce::sendNotificationSync);
             }
         }
-        if(tick==670) view->setSelectedId(2,juce::sendNotificationSync);
+        auto setWeather=[&](int n,double v){
+            auto* s=dynamic_cast<juce::Slider*>(ui.findChildWithID("p"+juce::String(n)));
+            if(s) s->setValue(v,juce::sendNotificationSync);
+        };
+        if(tick==670){setWeather(50,0);setWeather(53,-1);}
+        if(tick==755){setWeather(53,1);setWeather(54,1);}
+        if(tick==807){setWeather(56,.92);setWeather(55,.7);}
+        if(tick==820) view->setSelectedId(2,juce::sendNotificationSync);
         for(int i=0;i<800;i++){
             double t=(tick*800+i)/48000.;
             float v=float((.3+.23*std::sin(t*3))*std::sin(juce::MathConstants<double>::twoPi*220*t+13*std::sin(t*70))
@@ -66,6 +73,9 @@ int main() {
             if(!save(ui,"Nebula-Expanded")) return 14;
             toggle->onClick();
         }
+        if(tick==750 && !save(ui,"Frost"))return 16;
+        if(tick==803 && !save(ui,"Thaw"))return 17;
+        if(tick==811 && !save(ui,"Storm"))return 18;
         if(tick==899 && !save(ui,"Spectrum")) return 5;
     }
     if(!save(ui,"Weave")) return 6;
@@ -77,5 +87,5 @@ int main() {
     if(!editor) return 8;
     editor.reset();
     processor.releaseResources();
-    std::cout<<"Hiukkanen editor: 53 parameters, five views, resize and reopen OK\n";
+    std::cout<<"Hiukkanen editor: 58 parameters, five views, resize and reopen OK\n";
 }
