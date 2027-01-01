@@ -1,4 +1,6 @@
-# Effects 0.10.0 · 29 VST3-efektiä
+# Effects 0.10.1 · 29 VST3-efektiä
+
+**0.10.1:** uudempi kirjasto. Suotimet, säröt ja osa kaiuista ovat kevyempiä, ja ääni on ennallaan (kirjaston vertailussa suurin ero −154 dB). Mittaukset ovat [kirjaston kuormamittauksissa](https://github.com/s2000591/kirjasto/blob/main/docs/Kuorma.md). Ei kokeiltu DAWissa.
 
 [Riivinraudan ja muiden miksaustyökalujen käyttö](docs/Miksaus.md) · [Työjono](docs/Tyojono-miksaus.md)
 
