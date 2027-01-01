@@ -1,4 +1,4 @@
-# Effects 0.10.0 · teemat ja editorit
+# Effects 0.10.1 · teemat ja editorit
 
 ## Kokeile ensin
 

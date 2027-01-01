@@ -1,4 +1,4 @@
-# Efektien käyttö ja ylläpito · 0.10.0
+# Efektien käyttö ja ylläpito · 0.10.1
 
 [Teemat ja yhteisen editorin ylläpito](Editorit.md)
 ## Mistä aloitan?
