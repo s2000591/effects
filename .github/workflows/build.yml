@@ -64,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [Snapshot, InsertSnapshot]
+        tool: [Snapshot, InsertSnapshot, LabSnapshot]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [Space, Mix, Colour, Motion, Tutka]
+        group: [Space, Mix, Colour, Motion, Tutka, Lab, Repair]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -159,7 +159,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [Space, Mix, Colour, Motion, Tutka]
+        group: [Space, Mix, Colour, Motion, Tutka, Lab, Repair]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -227,7 +227,7 @@ jobs:
           path: dist
       - shell: pwsh
         run: |
-          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 29) { throw "Incomplete plugin set" }
+          if (@(Get-ChildItem dist -Directory -Filter *.vst3).Count -ne 40) { throw "Incomplete plugin set" }
           Copy-Item README.md dist/
           Copy-Item -Recurse docs dist/
       - uses: actions/upload-artifact@v4
@@ -263,3 +263,4 @@ jobs:
           files: Effects-v${{ steps.ver.outputs.version }}-Windows.zip
           prerelease: ${{ startsWith(steps.ver.outputs.version, '0.') }}
           generate_release_notes: true
+

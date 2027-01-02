@@ -1,4 +1,6 @@
-# Effects 0.10.1 · 29 VST3-efektiä
+# Effects 0.10.1 · 40 VST3-efektiä
+
+[Uudet mittarit ja korjaimet](docs/Lab.md) · Kehityshaara, ei 0.10.1-jakelussa.
 
 **0.10.1:** uudempi kirjasto. Suotimet, säröt ja osa kaiuista ovat kevyempiä, ja ääni on ennallaan (kirjaston vertailussa suurin ero −154 dB). Mittaukset ovat [kirjaston kuormamittauksissa](https://github.com/s2000591/kirjasto/blob/main/docs/Kuorma.md). Ei kokeiltu DAWissa.
 
@@ -13,6 +15,8 @@
 | Resonanssit ja rakeet | Takaisku (9), Hiukkanen |
 | Mittaus ja viimeistely | Riivinrauta, Mastermittari, Peitto, Väistö, Leikkuri, Vertailu |
 | Miksaus | Vaihemittari, Punnus, Puristin, Spektriprassi, Isku, Vaakataso, Katto |
+| Analyysi | Paino, Leveys, Hanta |
+| Korjaus | Portti, Silottaja, Sihti, Ojentaja, Erottelija, Ankkuri, Kuivain, Puhdistaja |
 | Väri ja särö | Väri, Särö, Muotoilija |
 | Liike ja suodatus | Keinu, Liike, Avaruus, Suodin, Tulivuori |
 | Äänimuisti ja muunnokset | Silmukka, Kudos, Häiriö |
@@ -353,7 +357,7 @@ Kaikki algoritmit ovat omia toteutuksia julkisten kuvausten pohjalta, eivät emu
 
 ## Asennus
 
-GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 29 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
+GitHub Actions rakentaa jokaisesta pushista Windows-version (artefakti **Effects-Windows**, jossa ovat kaikki 40 VST3-kansiota). Kun `CMakeLists.txt`:n versio nousee, mainin build tekee myös julkaisun (`Effects-vX.Y.Z-Windows.zip`). Kopioi `.vst3`-kansiot hakemistoon `C:\Program Files\Common Files\VST3`.
 
 ## Rakentaminen
 
@@ -412,3 +416,4 @@ Pelkkä mittausskriptien päivitys voidaan testata uudelleen saman kehityshaaran
 Ohitustestissä vertailukohta on sisäänmeno siirrettynä isännälle ilmoitetun viiveen verran. Katto, Spektriprässi, Särö, Suodin, Väri ja Muotoilija pitävät käsittelyn käynnissä myös isännän ohituksen aikana, jotta viivelinja ei katkea. Ohitus ei näissä vapauta koko laskentakuormaa. Tarkista raportista sekä bypass_samples että bypass_err_dbfs.
 
 SpectrumTest tarkistaa lisäksi Spektriprässin ohituksen kesken soiton ja vaatii 1 kHz:n sinin tasoeron jäävän alle 1 dB:n näytetaajuuksilla 44,1–192 kHz. Muiden taajuuksien erot voivat olla suurempia.
+

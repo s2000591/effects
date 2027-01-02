@@ -13,8 +13,17 @@ Kehityshaaran ensimmäiset toteutukset ovat kohdissa 1 ja 3–6. Katon erillinen
 
 - Riivinrauta. Hidastus, nuottia seuraavan piikin luokittelu, poikkeamat opitusta spektristä.
 - Koepenkki ja Suurennuslasi. Kahden prosessorin viivekorjattu erotus, testivektorit, raportit.
-- Rätinä, Haamu, Häntä ja Paino. Epäjatkuvuudet, DC/hurina, kaikuhännät ja sävelkohtainen bassoenergia.
-- De-esser, gate/expander, stereokuvan taajuuskohtainen mittaus sekä Vaihemittarin Hilbert-vaihekierto.
+- Rätinä ja Haamu. Tarkka epäjatkuvuuksien, DC:n ja hurinan lähdepaikannus.
+- Expander sekä Vaihemittarin Hilbert-vaihekierto.
 - Koko projektin peitto Loimen kanavadatasta ja usean kaistan dynaaminen väistö Spektriprässiin.
 - Katto. Mukautuva palautus, stereolinkitys, transienttitila ja erillinen aggressiivinen tila.
 - smart:EQ, Tape Fiasco ja KAZU ovat jo käytössä. Vältä päällekkäisiä peruskorjaimia ja nauhaefektejä.
+
+
+## Analyysin jatko
+
+[Kolme mittaria ja kahdeksan korjainta](Lab.md) ovat kokeiltavana kehityshaarassa.
+- Paino. Poimi valitun sävelen esiintymät aikajanalta peräkkäiseen kuunteluun. Häntä. Eristä edellisen tapahtuman jäännös jos luotettava erottelu onnistuu.
+- Loimi. Tapahtuman paikannus yksittäiseen inserttiin, kuuntelupari, hyppy sovitukseen, taajuusalueen eristys, Väistön esikatselu ja reititys yhdellä kumousaskeleella.
+- Matkaradio. Vertaa puhelinta, Bluetooth-kaiutinta, kannettavaa, autoa, PC-kaiuttimia, keittiöradiota, monoa, seinää ja viereisen huoneen bassoa. Kalibroi oikeilla toistolaitteilla.
+- Suurennuslasi. Näyte- ja osanäytekohdistus, tasosovitus ja erotus ennen/jälkeen. Varoita epäluotettavasta kohdistuksesta.
